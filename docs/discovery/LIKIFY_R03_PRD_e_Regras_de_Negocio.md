@@ -1,0 +1,81 @@
+# Likify — R03 | PRD candidato e regras de negócio
+27/12/2026 · Base: Discovery R01.1 e R02. Complemento editorial: LIKIFY_R03_Estrategia_Editorial_Blog_SEO.md.
+Status: proposta de produto e UX para revisão, não certificação de produção. O titular pediu continuidade e inclusão de estratégia de blog; nenhuma quota/SLA, marca ou publicação foi homologada nesta rodada.
+
+## 1. Visão, problema e público
+Crie uma vez. Atualize quando quiser. Likify conecta contatos, conteúdo e canais digitais a endereços compartilháveis e QR Codes. Profissionais e pequenos negócios querem reduzir obstáculos do contato e evitar gastar novamente com materiais impressos quando mudam links/dados; criadores concentram links. Diferencial a testar: edição confiável do destino, facilidade de uso no Brasil, QR + link curto + cartão/bio no mesmo serviço, sem anúncio interposto. Não confundir com app de curtidas, checkout, CRM, ferramenta de pagamentos Pix, Ingify ou construtor de sites irrestrito. Observar concorrentes R02; gratuidade e mudança de destinos não são exclusivas.
+
+Personas/JTBD: comerciante/restaurante (menu e promoção atualizáveis); autônomo (contato e orçamento via WhatsApp); criador (bio e portfólio); profissional/networker (cartão e vCard); visitante (chegar rapidamente ao conteúdo correto sem cadastro).
+Objetivos candidatos: concluir QR estático em <=60s; dinâmico <=2min sem demora externa de OTP; cartão <=3min; >=80% de conclusão sem ajuda em teste formativo de 5–8 pessoas. N=0 nesta rodada. Teste local R02 comprova mecanismo, não esses tempos nem escala. Métricas de produto: conclusão, publicação, edição posterior, acesso legítimo, resolução correta, erros, denúncias, custo por mil resoluções. Não medir vendas/conversões externas sem fonte.
+
+## 2. Escopo P0 e classificação
+| ID | Obrigatório P0 | Aceite essencial |
+|---|---|---|
+| QR01 | Gerador estático sem login: URL, texto, WhatsApp, e-mail, telefone, Wi-Fi e vCard | Conteúdo local, preview, PNG/SVG, validação/escape, aviso imutável |
+| QR02 | QR dinâmico e link curto na mesma entidade | Link estável; URL, mensagem, WhatsApp, página e cartão publicados; mudança não altera payload |
+| QR03 | Gerenciar QR/links | Criar, nomear, editar, publicar, copiar/baixar, pausar/reativar, restaurar revisão, excluir com aviso |
+| LC01 | Página link na bio | Nome, bio, avatar, links, texto, imagem, redes e tema; reordenação acessível, publicação e edição |
+| CT01 | Cartão de contato digital | Campos públicos selecionados, botões condicionais de contato, vCard, link/QR, atualizar sem trocar URL |
+| WA01 | Gerador de link de WhatsApp | Valida telefone internacional e mensagem, encode local sem cadastro, copiar link |
+| ID01 | Conta central Satortenet | Anfitrião/owner autenticado para gerir/publicar; visitante sem conta; sessão protegida no servidor |
+| AN01 | Estatísticas básicas | Total de acessos contabilizados por dia e revisão; declarar aproximação, sem conversão/unique inventados |
+| AB01 | Segurança, moderação, disponibilidade | Denúncia, suspensão com motivo auditável, autorização, rate limit, backups/restore, status honesto |
+| ED01 | Home, blog e ferramentas públicas | Editorial original, páginas úteis, links acessíveis, SEO, sem anúncios até autorização |
+
+P1: agendamento de destino, PDF hospedado, cardápio nativo estruturado se demanda testada, mais temas/páginas, histórico ampliado, exportação de analytics, domínio próprio, QR em lote limitado, gerador UTM. P2: equipes, API, NFC, Wallet, automações adicionais. Cadastros, quotas e monetização propostos: 3 QR dinâmicos, 1 bio e 1 cartão por conta gratuita; QR estático sem limite comercial artificial. Não lançar garantia de leituras ilimitadas, permanência eterna ou SLA sem validação de custo e disponibilidade. Política piloto visa não quebrar QR por limite de métrica/upgrade, com controle técnico de abuso e continuidade. Sem ads em resolver, página de usuário ou app privado.
+
+## 3. Regras de negócio e invariantes
+### QR estático / dinâmico
+RN01 — Estático grava diretamente payload final; sem persistência de conteúdo por padrão. Mudança de conteúdo exige novo QR; dados de Wi-Fi/vCard podem ser lidos por qualquer pessoa, não são privados após impressão. Nenhuma transmissão ao servidor no gerador local nem log de payload.
+RN02 — Dinâmico grava URL pública canônica /q/<id> estável (ID aleatório >=96 bits, único). Link curto usa mesmo resolver; não criar serviço redundante. Slug público de bio/cartão não serve como chave dinâmica. Não reatribuir ID excluído a outro dono (tombstone mínimo), manter namespace separado e impedir nomes reservados.
+RN03 — Rascunho não produz link distribuível fictício. Publicação autenticada, confirmação explícita, destino validado e revisão persistida em transação. Edição preserva URL, não modifica QR anterior; mudança de visual só afeta novos downloads. URL de destino e tipo podem mudar. Proibir mudança estático→dinâmico sem reimprimir.
+RN04 — Estado RASCUNHO → ATIVO → PAUSADO → ATIVO; exclusão deliberada → EXCLUÍDO/tombstone irreversível. SUSPENSO moderado não pode ser reativado pelo proprietário sem análise. Draft/paused/suspended/deleted não encaminham para destino; rota sem dados pessoais exibe estado genérico; não divulgar conteúdo removido. ID inexistente 404, excluído 410, pausado status adequado (410 ou página temporária não indexada a decisão da implementação), falha de infra 503 com mensagem. Não devolver home como erro.
+RN05 — GET/HEAD do resolver sem autenticação; HEAD não contabilizado; URL/WhatsApp externo 302 (ou 307 quando justificado); mensagem gera página HTML escapada; cartão/bio de referência publica a revisão atual autorizada. Cache-Control no-store em resolução mutável; não usar 301/308. Nunca aceitar destino por parâmetro da requisição. Sem ads, interstitial, consentimento obrigatório inadequado ou redirecionamento a outro proprietário.
+RN06 — URL externa aceita http/https normalizado, hostname válido; rejeitar javascript/data/file, credenciais embutidas, caracteres de controle, loop a rotas do Likify, destinos de gestão privados; tratar encodings e redirecionamentos, políticas antiabuso e revisão de ameaças. Se prévia externa for necessária, proteger SSRF; preferir nenhuma fetch remota no P0. Link WhatsApp E.164 (sem + na URL wa.me, código de país e número), mensagem codificada, visitante confirma envio.
+RN07 — Alteração só pelo owner autenticado (ou papel administrativo estritamente autorizado/auditado); versionamento otimista com 409 em conflito, ação idempotente para retries, publicação única, histórico de ator, hora e tipo; rollback cria nova revisão e revalida destino; confirmar sucesso somente após commit. A mudança não pode eliminar conteúdo válido por falha de escrita.
+RN08 — Limite proposto 3 dinâmicos não excluídos por conta (pausados contam), aferir no servidor por transação; reservar mecanismo contra criação/exclusão abusiva. Quotas de bio/cartão separadas. Nunca informar downgrade ou pausa automática por leituras como política aprovada. Antes de impressão comercial, definir política de encerramento/portabilidade/continuidade, suporte e custo. Reservar ID e preservar link existente durante migrações. Meta laboratório <=5s após publicação, medir em regiões reais; não SLA.
+RN09 — Exportar SVG/PNG a partir do payload constante; renderização de QR com margem silenciosa de 4 módulos, contraste, correção de erro sensata, sem logo por padrão; testar leitura do arquivo e papel. Selecionar tamanho de exportação; não prometer tamanho mínimo universal; imprimir URL legível ao lado opcional.
+  
+### Bio e cartão digital
+RN10 — Entidade Page/Card com proprietário e URL imutável; rascunho vs revisão publicada, atualização atômica, slug normalizado e reservado; mesmo link não se altera ao editar nome/tema. Novo nome visual não implica renomear slug. Reordenação de blocos por drag/drop e setas/teclado.
+RN11 — Tipos de blocos controlados (sem HTML/JS), campos e limites explícitos. Cartão não copia perfil privado da conta; nome público obrigatório para publicação, demais dados facultativos (foto, empresa, cargo, WhatsApp, telefone, e-mail, site, redes, endereço comercial). Confirmar que qualquer pessoa com link pode acessar; não exigir CPF/nascimento; possibilidade de ocultar/despublicar. Ações ausentes não aparecem; não renderizar botão sem destino válido.
+RN12 — vCard gerado somente com dados publicados e consentidos no cartão; escapar linhas, separadores e UTF-8, testar iOS/Android e campos TEL/EMAIL/URL/ORG/TITLE. Sem contato automático; baixar/adicionar depende de ação do visitante. Alteração não sincroniza agendas que já importaram contato; despublicação não remove cópias recebidas.
+RN13 — Uma página bio e um cartão inicialmente, QR dinâmico pode referenciar recurso publicado próprio, ausência/despublicação mostra estado indisponível, não redireciona aleatoriamente. Recursos referenciados e versões coerentes; não duplicar dados nem editar página ao trocar destino; mídia validada para tamanho/tipo e exibição. Sem checkout/vendas internas.
+  
+### Conta, métricas e confiança
+RN14 — Auth central conforme contrato Satortenet v1.0; OIDC/PKCE, sessão host-only, ACCOUNT_SERVICE, verificação server-side, revogação, isolamento por produto/dono/evento de edição. Identidade não implica autorização em todos recursos. Nenhuma duplicação de usuários/senhas. Visitante não precisa conta.
+RN15 — Estatística é acesso contabilizado, não certeza de scan físico; link/QR compartilhando URL não têm origem distinguível sem variante; bot/prefetch/HEAD/health filtrados conforme regra documentada. Data/revisão e agregação por dia; não prometer pessoas únicas, conversões, localização precisa, rastreamento individual. Falha de analytics não interrompe resolução. Sem logs de tokens, contatos, payload ou URLs completas sensíveis.
+RN16 — Denúncia pública acessível sem abrir conteúdo malicioso; fila/moderação, higiene de mídia, rate limits, monitoramento e rejeição de abuso. Suspensão revoga resolução mesmo após cache; registros mínimos, retenção, direitos do titular e privacidade conforme revisão competente. Sem afirmar certificação LGPD.
+RN17 — Usar Ads apenas após autorização em conteúdo/ferramentas públicos elegíveis; nunca em código/cartão/página criada/fluxo de gestão/redirect. Não confundir botão de download ou destino com anúncio.
+RN18 — Sem publicação de produção, novas despesas, domínio, recursos remotos ou campanhas sem autorização. Marca Likify e nome legado Linka no core a validar/migrar coordenadamente.
+
+## 4. Arquitetura conceitual (proposta)
+Repositório independente Likify, core jukazilli/7venbox; não submodule. Worker Cloudflare + Static Assets; Neon Postgres como fonte autoritativa de links e revisões; integração core account/hub/painel/editorial, permissões mínimas e schema/roles inspecionados. KV eventual não é fonte de destino mutável; assets/revisões imutáveis cacheáveis; resolver sem cache até medir. Durable Objects só se benchmark exigir e ADR esclarecer única fonte de verdade. Separar domain, application, infra, UI, testes, migrations. TypeScript strict, dependências aprovadas, não usar localStorage como sessão/DB. Entidades: owner ref, pages, page_revisions, blocks, cards (ou page subtype com schema próprio), dynamic_links, link_revisions, public_registry/tombstones, assets, metrics_day, moderation/audit. API conceitual CRUD + publish + pause + restore; ID cliente não confiável, autorização e constraints servidor-side. VCF exporter e QR encoder local, bibliotecas licenciadas a verificar. Backups/restore, health e alertas, métricas e custo isolado. Sem provisionamento nesta fase.
+
+## 5. Arquitetura de informação e UX
+**Público**: Home; QR Code estático/dinâmico; Cartão digital; Link na bio; Gerador WhatsApp; Blog; Sobre/privacidade/termos/denúncia. **Gestão**: Meus recursos (QR e Links como visão da mesma entidade, Cartões, Páginas); detalhes/edição; estatísticas; conta central. **Visitante**: resolver /q; bio/cartão públicos; página de mensagem e estados pausado/inválido.
+Home: título “Crie uma vez. Atualize quando quiser.”; subtítulo simples; CTA primária “Criar QR Code”; alternativas “Criar cartão” e “Criar página de links”; demonstração A→B com explicação; ferramentas rápidas; guias recentes úteis. Sem contadores fictícios/logos de clientes.
+QR wizard em tela focada: escolher estático/dinâmico e tipo, conteúdo com validação, visual/preview, download estático ou entrar para publicar dinâmico, resultado com endereço e instrução de impressão. Voltar preserva formulário. CTA de conta “Crie sua conta gratuita para salvar e editar seus QR Codes” (não afirmar prazo até medir). Evitar modal de cadastro que apague rascunho.
+Editor de recurso existente: título e nome, QR/link permanente, destino atual, botão editar destino, escolha de tipo e preview, publicar alterações, feedback real, histórico e pausa. Mostrar explicitamente que nada mudou no papel. Publicação posterior não exige repetir wizard. Histórico com data/revisão e restauração.
+Bio/cartão: onboarding finalidade, campos, tema, prévia mobile; edição contínua master-detail (desktop) ou alternância editar/preview mobile; acessibilidade por teclado; feedback de erros; sem UI de checkout.
+Blog: destaque editorial, categorias, grid de artigos, busca real quando volume justificar, artigo com navegação/links para ferramenta existente. Manter baixa densidade, identidade original, Poppins como hipótese de marca alinhada ao core; paleta candidata NÃO aprovada: azul violeta #4F46E5, carvão #141B2D, branco #FFFFFF, verde #17A673 para sucesso. Não colar identidade Festi nem copiar concorrente.
+R04 será protótipo navegável visual e referência inicial, sem backend real, dados fictícios e rótulo de simulação; testar e aprovar antes de congelar no Git. Não foi construído nesta rodada.
+
+## 6. Matriz de aceites para QA (pendentes salvo E3 R02)
+| Caso | Dado/ação | Resultado esperado |
+|---|---|---|
+| Q1 | Criar QR estático texto/URL/Wi-Fi/vCard | PNG/SVG decodificam payload exato por leitor independente sem rede |
+| Q2 | Foto impressa QR dinâmico; URL A→B→texto→cartão→A | Mesmo QR e endereço; revisões corretas, no-store, telefone iOS/Android |
+| Q3 | Alterações simultâneas/retry | Versão conflitante não sobrescreve; idempotência, transação |
+| Q4 | Pausa/suspensão/exclusão, cache prévio, restore | Não revela conteúdo removido, ID não recicla; suspendido não reativa pelo dono |
+| Q5 | Conta A edita ID conta B; query url= e javascript: | Recusa server-side; teste SSRF/encoding/loops; não usar POC como prova segurança |
+| Q6 | 3 ativos + tentativa de quarto, pausa/reativação | Limite decidido e aplicado em transação, endereços existentes não quebrados |
+| Q7 | Cartão com acentos, campos vazios e atualização | VCF compatível, ações válidas, não expõe dados da conta; importação anterior não atualiza |
+| Q8 | Conta ausente no wizard; volta e login; erro de publicação | Draft preservado adequadamente, autenticação central, mensagem honesta |
+| Q9 | Bots, link WhatsApp com prefetch, HEAD, falha analytics | Não contabiliza como scan físico; resolução independe de analytics |
+| Q10 | 360/390/768/1280, teclado, zoom 200%, reduced motion | Sem overflow, foco, contraste AA, labels, botões funcionais |
+| Q11 | Blog artigo com CTA e ferramenta não publicada | Sem link vazio, sem promessas; conteúdo útil e fonte/datas verdadeiras |
+| Q12 | Perda DB/restore, pico e atualização entre regiões | Backup recupera revisão e ID; latência/falha monitoradas; meta <=5s calibrada |
+
+## 7. Gates e próximos passos
+R01/R02 documentais concluídos; R02 POC local passou 5 decodificações e 3 recusas simples. R03 PRD e plano editorial candidatos entregues; R04 protótipo, QA visual, pesquisa de demanda quantitativa (Keyword Planner/Trends), teste formativo N=5–8 e marca INPI; gate de aprovação do titular. Depois somente implementação local por fatias (QR estático, resolver, conta/gestão, cartão/bio, blog), CI e homologação. Não publicar automaticamente. R02 ainda não comprovou tráfego, custo real, downgrade concorrente, impressão/dispositivos ou disponibilidade. Registre riscos e resultados sem inventar. Destino final do Git quando repositório independente existente/autorizações forem confirmados.
