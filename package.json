@@ -1,0 +1,56 @@
+{
+  "name": "likify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Likify — QR Codes estáticos e dinâmicos, links curtos, cartões digitais e páginas de links do ecossistema Satortenet",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "astro dev --host 127.0.0.1 --port 4329",
+    "build": "astro build",
+    "preview": "astro preview --host 127.0.0.1 --port 4329",
+    "format": "prettier --write \"src/**/*.{ts,tsx,astro,css,json,md}\" \"worker/**/*.ts\" \"tests/**/*.{ts,tsx}\" \"*.{json,mjs,ts}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,astro,css,json,md}\" \"worker/**/*.ts\" \"tests/**/*.{ts,tsx}\" \"*.{json,mjs,ts}\"",
+    "lint": "eslint src worker tests eslint.config.mjs vitest.config.ts playwright.config.ts",
+    "typecheck": "astro check && tsc --project tsconfig.json --noEmit && tsc --project tsconfig.worker.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "@astrojs/react": "^4.4.2",
+    "astro": "^5.16.6",
+    "libphonenumber-js": "^1.11.19",
+    "lucide-react": "^0.511.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.6",
+    "@axe-core/playwright": "^4.11.0",
+    "@cloudflare/workers-types": "^4.20250520.0",
+    "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.10.1",
+    "@types/pngjs": "^6.0.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.7.4",
+    "prettier-plugin-astro": "^0.14.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.49.0",
+    "vitest": "^4.0.15",
+    "wrangler": "^4.177.0"
+  }
+}

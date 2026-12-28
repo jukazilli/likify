@@ -1,0 +1,302 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DynamicDemoSection } from '../components/home/DynamicDemoSection';
+import { generateQrSvg } from '../domain/qr';
+
+const articles = (await getCollection('blog')).sort((a, b) =>
+  b.data.pubDate.localeCompare(a.data.pubDate),
+);
+
+const sampleQrSvg = await generateQrSvg('https://likify.satortenet.com/qr-code-dinamico', {
+  color: '#141b2d',
+  ecLevel: 'M',
+  ariaLabel: 'QR Code ilustrativo apontando para a explicação de QR Code dinâmico do Likify',
+});
+
+const tools = [
+  {
+    icon: 'qr',
+    mint: false,
+    title: 'QR Codes',
+    desc: 'Crie códigos estáticos de URL, texto, WhatsApp, e-mail, Wi-Fi e vCard direto no navegador, em PNG ou SVG.',
+    href: '/gerador-qr-code',
+    cta: 'Criar QR Code',
+  },
+  {
+    icon: 'card',
+    mint: true,
+    title: 'Cartões digitais',
+    desc: 'Conheça como reunir seus contatos e compartilhar via link ou QR com exportação vCard para agenda.',
+    href: '/cartao-de-visita-digital',
+    cta: 'Ver cartão digital',
+  },
+  {
+    icon: 'page',
+    mint: false,
+    title: 'Páginas de links',
+    desc: 'Organize portfólio, redes sociais e canais de atendimento em um único endereço mobile.',
+    href: '/link-na-bio',
+    cta: 'Ver página de links',
+  },
+  {
+    icon: 'link',
+    mint: false,
+    title: 'QR dinâmico e links',
+    desc: 'Entenda como atualizar o destino depois de imprimir mantendo a mesma imagem e o mesmo endereço.',
+    href: '/qr-code-dinamico',
+    cta: 'Entender dinâmico',
+  },
+  {
+    icon: 'chat',
+    mint: true,
+    title: 'Link para WhatsApp',
+    desc: 'Gere um link oficial wa.me com validação internacional e mensagem pronta, sem cadastro.',
+    href: '/gerador-link-whatsapp',
+    cta: 'Gerar link',
+  },
+] as const;
+
+const websiteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Likify',
+  url: Astro.site?.toString() || 'https://likify.satortenet.com',
+  inLanguage: 'pt-BR',
+};
+---
+
+<BaseLayout
+  title="Likify — Crie uma vez. Atualize quando quiser."
+  description="Gere QR Codes estáticos grátis em PNG e SVG, crie links de WhatsApp com mensagem pronta e conheça cartões digitais e QR Codes dinâmicos."
+  canonicalPath="/"
+  jsonLd={websiteJsonLd}
+>
+  <main>
+    <section class="wrap hero">
+      <div>
+        <div class="eyebrow">Sua presença digital, simplificada</div>
+        <h1>
+          Crie uma vez.<br /><span>Atualize quando quiser.</span>
+        </h1>
+        <p>
+          QR Codes, links de WhatsApp, cartões digitais e páginas de links para conectar pessoas ao
+          seu negócio. Tudo em um único lugar.
+        </p>
+        <div class="actions">
+          <a class="btn" href="/gerador-qr-code">Criar QR Code grátis</a>
+          <a class="btn light" href="/gerador-link-whatsapp">Gerar link WhatsApp</a>
+        </div>
+        <p class="note" style="font-size: 14px; margin-top: 14px;">
+          QR estático e link do WhatsApp funcionam sem cadastro e diretamente no seu navegador.
+        </p>
+      </div>
+
+      <div class="hero-art">
+        <img
+          class="hero-photo"
+          src="/assets/cardapio.webp"
+          alt="Mesa de café com QR Code de cardápio"
+          fetchpriority="high"
+        />
+        <div class="hero-card">
+          <div class="hstack">
+            <span class="ico compact" aria-hidden="true">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                <path d="M14 14h3v3h4v4h-3m-4-3v3m7-7h-2"></path>
+              </svg>
+            </span>
+            <strong>Cardápio das mesas</strong>
+          </div>
+          <div class="qr-art" set:html={sampleQrSvg} />
+          <div class="mini">● Exemplo ilustrativo</div>
+        </div>
+        <div class="float-card">
+          <span class="live-check" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 6 9 17l-5-5"></path>
+            </svg>
+          </span>
+          <div>
+            <strong>Destino atualizado</strong>
+            <p>Sem precisar reimprimir.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <div class="section-head">
+        <div>
+          <h2>O que você quer criar?</h2>
+          <p>Escolha uma ferramenta e comece.</p>
+        </div>
+      </div>
+      <div class="grid">
+        {
+          tools.map((tool) => (
+            <article class="tool-card">
+              <div class={`ico${tool.mint ? ' mint' : ''}`} aria-hidden="true">
+                {tool.icon === 'qr' && (
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <path d="M14 14h3v3h4v4h-3m-4-3v3m7-7h-2" />
+                  </svg>
+                )}
+                {tool.icon === 'card' && (
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <circle cx="8" cy="10" r="2" />
+                    <path d="M5 16c0-3 6-3 6 0m3-6h4m-4 4h4" />
+                  </svg>
+                )}
+                {tool.icon === 'page' && (
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="4" y="3" width="16" height="18" rx="2" />
+                    <path d="M7 7h10M7 11h10m-10 4h6" />
+                  </svg>
+                )}
+                {tool.icon === 'link' && (
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                  </svg>
+                )}
+                {tool.icon === 'chat' && (
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M20 11a8 8 0 0 1-8 8 8 8 0 0 1-4-1l-5 2 2-5a8 8 0 1 1 15-4Z" />
+                    <path d="M8 11h8m-8 3h5" />
+                  </svg>
+                )}
+              </div>
+              <h3>{tool.title}</h3>
+              <p>{tool.desc}</p>
+              <a class="btn light small" href={tool.href}>
+                {tool.cta}
+              </a>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="band section">
+      <div class="wrap demo-grid">
+        <div>
+          <div class="eyebrow">QR Code dinâmico</div>
+          <h2>
+            O papel continua igual.<br />O conteúdo muda.
+          </h2>
+          <p style="margin: 18px 0;">
+            Veja como um QR Code dinâmico funciona: você troca o destino sem mudar a imagem do
+            código. A publicação real exige conta Satortenet gratuita.
+          </p>
+          <a class="btn" href="/qr-code-dinamico">Entender QR dinâmico</a>
+        </div>
+        <DynamicDemoSection client:load qrSvg={sampleQrSvg} />
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Blog Likify</div>
+          <h2>Divulgue seu negócio melhor.</h2>
+          <p>Ideias práticas para transformar conexões em oportunidades.</p>
+        </div>
+        <a class="btn light small" href="/blog">Todos os artigos</a>
+      </div>
+      <div class="article-grid">
+        {
+          articles.slice(0, 3).map((article) => (
+            <a class="article" href={`/blog/${article.id}`}>
+              <div class="artthumb">
+                <img
+                  src={article.data.image}
+                  alt={article.data.imageAlt}
+                  loading="lazy"
+                  decoding="async"
+                  width="508"
+                  height="318"
+                />
+              </div>
+              <div class="article-body">
+                <span class="smallcap">{article.data.category}</span>
+                <h3>{article.data.title}</h3>
+                <p>{article.data.description}</p>
+              </div>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+  </main>
+</BaseLayout>

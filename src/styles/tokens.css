@@ -1,0 +1,50 @@
+/* Likify R05 approved design tokens and local Poppins font declarations */
+@font-face {
+  font-family: Poppins;
+  src: url('/assets/poppins-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url('/assets/poppins-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url('/assets/poppins-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url('/assets/poppins-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --ink: #171b2f;
+  --muted: #5a5d70;
+  --violet: #4f46e5;
+  --violet-dark: #3f35cc;
+  --paper: #ffffff;
+  --line: #e7e7f0;
+  --bg: #f8f8fc;
+  --band: #f3f2ff;
+  --green: #137455;
+  --green-soft: #dff5e9;
+  --error: #a42d38;
+  --error-soft: #fbe5e7;
+  --warning: #7a4c09;
+  --warning-soft: #fff4dd;
+  --r: 22px;
+}

@@ -1,0 +1,90 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const articles = (await getCollection('blog')).sort((a, b) =>
+  b.data.pubDate.localeCompare(a.data.pubDate),
+);
+
+const categories = ['Todos', ...Array.from(new Set(articles.map((item) => item.data.category)))];
+---
+
+<BaseLayout
+  title="Blog Likify — Marketing prático e presença digital"
+  description="Guias práticos sobre QR Codes, WhatsApp, cartões de visita digitais, páginas de links e divulgação para pequenos negócios."
+  canonicalPath="/blog"
+>
+  <main class="wrap">
+    <div class="page-head">
+      <div class="eyebrow">Blog Likify</div>
+      <h1>
+        Divulgue seu trabalho.<br />Conecte mais pessoas.
+      </h1>
+      <p>Marketing prático, presença digital e ideias para pequenos negócios.</p>
+      <div class="switches space" role="group" aria-label="Filtrar artigos por categoria">
+        {
+          categories.map((cat, idx) => (
+            <button
+              type="button"
+              class={`chip${idx === 0 ? ' active' : ''}`}
+              data-blog-filter={cat}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+            >
+              {cat}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="article-grid" style="padding-bottom: 64px;" id="blog-grid">
+      {
+        articles.map((article) => (
+          <a
+            class="article"
+            href={`/blog/${article.id}`}
+            data-blog-category={article.data.category}
+          >
+            <div class="artthumb">
+              <img
+                src={article.data.image}
+                alt={article.data.imageAlt}
+                loading="lazy"
+                decoding="async"
+                width="508"
+                height="318"
+              />
+            </div>
+            <div class="article-body">
+              <span class="smallcap">{article.data.category}</span>
+              <h3>{article.data.title}</h3>
+              <p>{article.data.description}</p>
+            </div>
+          </a>
+        ))
+      }
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      var buttons = document.querySelectorAll('[data-blog-filter]');
+      var cards = document.querySelectorAll('[data-blog-category]');
+      if (!buttons.length || !cards.length) return;
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var selected = btn.getAttribute('data-blog-filter');
+          buttons.forEach(function (b) {
+            var active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          cards.forEach(function (card) {
+            var cat = card.getAttribute('data-blog-category');
+            card.style.display = selected === 'Todos' || cat === selected ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

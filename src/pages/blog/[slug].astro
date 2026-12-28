@@ -1,0 +1,110 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const articles = await getCollection('blog');
+  return articles.map((article) => ({
+    params: { slug: article.id },
+    props: { article },
+  }));
+}
+
+const { article } = Astro.props;
+const { Content } = await render(article);
+const siteUrl = (Astro.site?.toString() || 'https://likify.satortenet.com').replace(/\/+$/, '');
+const canonicalPath = `/blog/${article.id}`;
+const absoluteImage = article.data.image.startsWith('http')
+  ? article.data.image
+  : `${siteUrl}${article.data.image}`;
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.data.title,
+    description: article.data.description,
+    image: absoluteImage,
+    datePublished: article.data.pubDate,
+    dateModified: article.data.updatedDate ?? article.data.pubDate,
+    author: {
+      '@type': 'Organization',
+      name: article.data.author,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Likify',
+      url: siteUrl,
+    },
+    mainEntityOfPage: `${siteUrl}${canonicalPath}`,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Início',
+        item: `${siteUrl}/`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Blog',
+        item: `${siteUrl}/blog`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: article.data.title,
+        item: `${siteUrl}${canonicalPath}`,
+      },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title={`${article.data.title} | Blog Likify`}
+  description={article.data.description}
+  canonicalPath={canonicalPath}
+  ogImage={article.data.image}
+  ogImageAlt={article.data.imageAlt}
+  ogType="article"
+  jsonLd={jsonLd}
+>
+  <main>
+    <article class="article-detail">
+      <a class="muted" href="/blog">← Voltar ao blog</a>
+      <div class="space smallcap">{article.data.category}</div>
+      <h1>{article.data.title}</h1>
+      <p class="lead">{article.data.description}</p>
+      <div class="article-meta">
+        <span>Por {article.data.author}</span>
+        <time datetime={article.data.pubDate}>
+          Publicado em {new Date(`${article.data.pubDate}T12:00:00Z`).toLocaleDateString('pt-BR')}
+        </time>
+      </div>
+      <div class="artthumb">
+        <img
+          src={article.data.image}
+          alt={article.data.imageAlt}
+          width="760"
+          height="475"
+          fetchpriority="high"
+        />
+      </div>
+      <div class="article-prose">
+        <Content />
+      </div>
+      <div class="panel space">
+        <h3>Experimente a ferramenta</h3>
+        <p style="margin: 8px 0 16px;">
+          Coloque este guia em prática usando a ferramenta gratuita do Likify.
+        </p>
+        <a class="btn" href={article.data.ctaHref}>{article.data.ctaLabel}</a>
+      </div>
+    </article>
+  </main>
+</BaseLayout>

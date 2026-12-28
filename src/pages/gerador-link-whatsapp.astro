@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { WhatsAppGenerator } from '../components/whatsapp/WhatsAppGenerator';
+---
+
+<BaseLayout
+  title="Gerador de link para WhatsApp com mensagem | Likify"
+  description="Crie um link oficial wa.me com validação internacional e mensagem pré-preenchida, sem cadastro e diretamente no seu navegador."
+  canonicalPath="/gerador-link-whatsapp"
+>
+  <main class="wrap">
+    <div class="page-head">
+      <a class="muted" href="/">← Ferramentas</a>
+      <h1>Gerador de link para WhatsApp</h1>
+      <p>Facilite o primeiro contato com uma mensagem pronta. Validação internacional gratuita.</p>
+    </div>
+
+    <WhatsAppGenerator client:load />
+  </main>
+</BaseLayout>

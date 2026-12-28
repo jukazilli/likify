@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { QrGeneratorWizard } from '../components/qr/QrGeneratorWizard';
+---
+
+<BaseLayout
+  title="Gerador de QR Code grátis (PNG e SVG) | Likify"
+  description="Gere QR Codes estáticos grátis para sites, texto, WhatsApp, e-mail, Wi-Fi e vCard com margem silenciosa de 4 módulos e download em PNG ou SVG."
+  canonicalPath="/gerador-qr-code"
+>
+  <main class="wrap">
+    <div class="page-head">
+      <a class="muted" href="/">← Ferramentas</a>
+      <h1>Gerador de QR Code</h1>
+      <p>
+        Escolha o tipo, configure e baixe seu código estático em PNG ou SVG diretamente neste
+        navegador, sem precisar de conta.
+      </p>
+    </div>
+
+    <QrGeneratorWizard client:load />
+  </main>
+</BaseLayout>

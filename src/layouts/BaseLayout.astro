@@ -1,0 +1,175 @@
+---
+import '../styles/tokens.css';
+import '../styles/global.css';
+
+export interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+  ogImage?: string;
+  ogImageAlt?: string;
+  ogType?: 'website' | 'article';
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+}
+
+const {
+  title,
+  description,
+  canonicalPath = Astro.url.pathname,
+  ogImage = '/assets/social.webp',
+  ogImageAlt = 'Identidade violeta Likify e cartão com QR Code.',
+  ogType = 'website',
+  jsonLd,
+} = Astro.props;
+
+const siteUrl = (Astro.site?.toString() || 'https://likify.satortenet.com').replace(/\/+$/, '');
+const normalizedPath = canonicalPath === '/' ? '/' : canonicalPath.replace(/\/+$/, '');
+const canonicalUrl = `${siteUrl}${normalizedPath}`;
+const absoluteOgImage = ogImage.startsWith('http') ? ogImage : `${siteUrl}${ogImage}`;
+const robotsPolicy = import.meta.env.PUBLIC_ROBOTS_POLICY || 'index,follow,max-image-preview:large';
+const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+
+const navItems = [
+  { href: '/gerador-qr-code', label: 'QR Codes' },
+  { href: '/cartao-de-visita-digital', label: 'Cartões digitais' },
+  { href: '/link-na-bio', label: 'Link na bio' },
+  { href: '/blog', label: 'Blog' },
+];
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content={robotsPolicy} />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="Likify" />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Likify" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={absoluteOgImage} />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={absoluteOgImage} />
+    <title>{title}</title>
+    <link rel="icon" type="image/png" href="/assets/favicon.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-180.png" />
+    <link
+      rel="preload"
+      href="/assets/poppins-latin-600-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Blog Likify"
+      href={`${siteUrl}/blog/feed.xml`}
+    />
+    {jsonLd && <script type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Ir para o conteúdo principal</a>
+
+    <header class="header">
+      <div class="wrap nav">
+        <a href="/" class="brand" aria-label="Likify — página inicial">
+          <span class="mark" aria-hidden="true"><i></i><i></i></span>
+          <span class="wordmark">likify<span>.</span></span>
+        </a>
+
+        <nav id="site-nav" class="navlinks" aria-label="Navegação principal">
+          {
+            navItems.map((item) => (
+              <a
+                href={item.href}
+                aria-current={
+                  currentPath === item.href || currentPath.startsWith(`${item.href}/`)
+                    ? 'page'
+                    : undefined
+                }
+              >
+                {item.label}
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="actions">
+          <a class="btn small" href="/gerador-qr-code">Criar grátis</a>
+          <button
+            type="button"
+            class="mobilemenu"
+            id="mobile-menu-btn"
+            aria-label="Abrir menu de navegação"
+            aria-expanded="false"
+            aria-controls="site-nav"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="4" x2="20" y1="7" y2="7"></line>
+              <line x1="4" x2="20" y1="12" y2="12"></line>
+              <line x1="4" x2="20" y1="17" y2="17"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="main" tabindex="-1">
+      <slot />
+    </div>
+
+    <footer class="footer">
+      <div class="wrap foot">
+        <a class="brand" href="/" aria-label="Likify — página inicial">
+          <span class="mark" aria-hidden="true"><i></i><i></i></span>
+          <span class="wordmark">likify<span>.</span></span>
+        </a>
+        <p class="muted">Conecte pessoas ao seu negócio.</p>
+        <div class="foot-links">
+          <a href="/blog">Blog</a>
+          <a href="/gerador-link-whatsapp">WhatsApp</a>
+          <a href="/sobre">Sobre</a>
+          <a href="/privacidade">Privacidade</a>
+          <a href="/termos">Termos</a>
+          <a href="https://satortenet.com" rel="noopener noreferrer">Satortenet</a>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      (function () {
+        var btn = document.getElementById('mobile-menu-btn');
+        var nav = document.getElementById('site-nav');
+        if (!btn || !nav) return;
+        btn.addEventListener('click', function () {
+          var isOpen = nav.classList.toggle('open');
+          btn.setAttribute('aria-expanded', String(isOpen));
+          btn.setAttribute(
+            'aria-label',
+            isOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação',
+          );
+        });
+      })();
+    </script>
+  </body>
+</html>
