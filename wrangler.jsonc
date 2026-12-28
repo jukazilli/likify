@@ -15,10 +15,11 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/q/*", "/painel", "/painel/*", "/entrar", "/entrar/*"]
   },
   "vars": {
     "PRODUCT_ID": "likify",
-    "ENV_NAME": "staging"
+    "ENV_NAME": "staging",
+    "ACCOUNT_URL": "https://account.satortenet.com"
   }
 }
