@@ -50,16 +50,12 @@ O Likify utiliza banco Neon próprio via Cloudflare Hyperdrive (`caching.disable
   - Parâmetros de query (`?url=...`) são **totalmente ignorados**.
 - **Métricas honestas:** `HEAD`, prefetch (`Purpose`/`Sec-Purpose`/`X-Purpose`) e bots conhecidos (`WhatsApp/`, `facebookexternalhit`, `Googlebot`, etc.) não incrementam `likify_daily_metrics`. A gravação roda em `ctx.waitUntil` com `try/catch` isolado para nunca bloquear a resolução.
 
-## 4. Checklist do PR Coordenado no `7venbox` (NÃO aplicado neste commit)
+## 4. Registro Coordenado no `7venbox` (aplicado em `feat/register-likify-product`)
 
-Quando o working tree de `c:\projetos\7venbox` estiver limpo e autorizado pelo titular, abrir um PR isolado contendo:
+Aplicado na branch `feat/register-likify-product` de `c:\projetos\7venbox` (aguardando merge em `main` via PR; `satortenet-account` já publicado para habilitar SSO em staging):
 
-1. `packages/db/migrations/016_add_likify_product.sql`: replicar `015_add_rekfy_product.sql` adicionando `'likify'` nas `CHECK` constraints (mantendo `'linka'` legado oculto para não quebrar registros antigos).
-2. `packages/auth-core/src/types.ts`: adicionar `'likify'` em `ProductId`.
-3. `packages/auth-core/src/products.ts`: adicionar entrada `'likify'` (`accentColor: '#4F46E5'`, `accessModel: 'free'`, `supportsEditorial: true`, `supportsMcp: true`, `supportsEntitlement: false`, `showInHub: false` até homologação de produção) e manter `'linka'` com `showInHub: false`, `showInAccount: false`, `showInPanel: false`.
-4. `apps/account/worker/index.ts`: registrar `likify` em `SSO_ALLOWED_CLIENTS`:
-   - `https://likify.satortenet.com`
-   - `https://likify-staging.smkahrun01.workers.dev`
-   - `http://127.0.0.1:4329`
-   - `http://localhost:4329`
-5. Atualizar `CONTACT_ALLOWED_TOPICS` em `apps/account/worker/index.ts` incluindo `'Suporte Likify'`.
+1. `packages/db/migrations/017_add_likify_product.sql`: replica `015_add_rekfy_product.sql` adicionando `'likify'` nas `CHECK` constraints (mantendo `'linka'` apenas como legado oculto para integridade histórica) — aplicada nos bancos Neon `staging`, `test` e `production`.
+2. `packages/auth-core/src/types.ts`: `'likify'` adicionado em `ProductId` (com comentário marcando `'linka'` como legado).
+3. `packages/auth-core/src/products.ts`: `'likify'` adicionado (`accentColor: '#4F46E5'`, `accessModel: 'free'`, `status: 'coming_soon'`, `supportsEditorial: true`, `supportsMcp: true`, `supportsEntitlement: false`, `showInHub: false`, `showInAccount: false`, `showInPanel: true`) e `'linka'` desativado (`showInHub: false`, `showInAccount: false`, `showInPanel: false`, `supportsEditorial: false`, `supportsMcp: false`).
+4. `apps/account/worker/index.ts`: `likify` registrado em `SSO_ALLOWED_CLIENTS` (`https://likify.satortenet.com`, `https://likify-staging.smkahrun01.workers.dev`, `http://127.0.0.1:4329`, `http://localhost:4329`) e `'Suporte Likify'` adicionado em `CONTACT_ALLOWED_TOPICS`.
+5. Guardrails anti-mistura adicionados em `AGENTS.md`, `GEMINI.md` e `docs/architecture/SATORTENET_APP_CONTRACT.md`.
