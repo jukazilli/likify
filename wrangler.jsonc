@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
+  "account_id": "6ca2864905349d134e36feff229ca022",
   "name": "likify-staging",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-26",
@@ -27,9 +28,59 @@
       "/entrar/*"
     ]
   },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "3ee941be5a9a40dd860d277abcfe307e"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "likify-media-staging"
+    }
+  ],
+  "services": [
+    {
+      "binding": "ACCOUNT_SERVICE",
+      "service": "satortenet-account"
+    }
+  ],
   "vars": {
     "PRODUCT_ID": "likify",
     "ENV_NAME": "staging",
-    "ACCOUNT_URL": "https://account.satortenet.com"
+    "ACCOUNT_URL": "https://account.satortenet.com",
+    "HUB_URL": "https://satortenet.com"
+  },
+  "env": {
+    "production": {
+      "name": "likify",
+      "workers_dev": false,
+      "routes": [{ "pattern": "likify.satortenet.com", "custom_domain": true }],
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "ab55a2508409453e8f0bef5ad5cf7b5c"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "MEDIA_BUCKET",
+          "bucket_name": "likify-media-prod"
+        }
+      ],
+      "services": [
+        {
+          "binding": "ACCOUNT_SERVICE",
+          "service": "satortenet-account"
+        }
+      ],
+      "vars": {
+        "PRODUCT_ID": "likify",
+        "ENV_NAME": "production",
+        "ACCOUNT_URL": "https://account.satortenet.com",
+        "HUB_URL": "https://satortenet.com"
+      }
+    }
   }
 }

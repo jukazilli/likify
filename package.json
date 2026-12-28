@@ -24,6 +24,7 @@
     "db:status:prod": "node scripts/db-cli.mjs status --env=production",
     "db:migrate:prod": "node scripts/db-cli.mjs migrate --env=production",
     "db:verify-rls:prod": "node scripts/db-cli.mjs verify-rls --env=production",
+    "cf:deploy:staging": "astro build && wrangler deploy",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
