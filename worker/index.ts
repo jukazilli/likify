@@ -118,7 +118,7 @@ export default {
       const payload = {
         ok: true,
         product: env.PRODUCT_ID ?? 'likify',
-        slice: 'fatia-4-5-perfis-midia-moderacao',
+        slice: 'v1.0',
         env: env.ENV_NAME ?? 'local',
         db: health.db,
         likifyAppRole: health.likifyAppRole,
