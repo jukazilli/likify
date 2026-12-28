@@ -15,7 +15,17 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/q/*", "/painel", "/painel/*", "/entrar", "/entrar/*"]
+    "run_worker_first": [
+      "/api/*",
+      "/q/*",
+      "/c/*",
+      "/p/*",
+      "/m/*",
+      "/painel",
+      "/painel/*",
+      "/entrar",
+      "/entrar/*"
+    ]
   },
   "vars": {
     "PRODUCT_ID": "likify",

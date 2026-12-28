@@ -1,6 +1,8 @@
 import { isBotOrPrefetch, isValidPublicId } from '../src/domain/links';
+import { buildProfileCanonicalUrl } from '../src/domain/profiles';
 import { validateExternalUrl } from '../src/domain/qr';
 import type { LinksStore } from './linksStore';
+import type { ProfilesStore } from './profilesStore';
 
 const RESOLVER_NO_CACHE_HEADERS: Readonly<Record<string, string>> = {
   'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -76,6 +78,7 @@ export async function handlePublicResolver(
   publicId: string,
   store: LinksStore,
   ctx?: ExecutionContextLike,
+  profilesStore?: ProfilesStore,
 ): Promise<Response> {
   const method = request.method.toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
@@ -180,10 +183,35 @@ export async function handlePublicResolver(
     );
   }
 
-  // Card/Bio references will be rendered directly in Fatia 4
+  // Card/Bio references validated against same owner and active status
+  if ((destination.type === 'card' || destination.type === 'bio') && profilesStore) {
+    const profileRes = await profilesStore.resolveOwnedActiveProfile(
+      item.ownerUserId,
+      destination.type,
+      destination.profileId,
+    );
+    if (!profileRes.ok) {
+      return renderMinimalPage(
+        'Perfil indisponível',
+        '<h1>Conteúdo temporariamente indisponível</h1><p>O cartão ou página vinculado a este QR Code não está ativo no momento.</p>',
+        423,
+        method,
+      );
+    }
+    const origin = new URL(request.url).origin;
+    const target = buildProfileCanonicalUrl(origin, profileRes.data.kind, profileRes.data.publicId);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        ...RESOLVER_NO_CACHE_HEADERS,
+        Location: target,
+      },
+    });
+  }
+
   return renderMinimalPage(
-    'Perfil em preparação',
-    '<h1>Conteúdo temporariamente indisponível</h1><p>Este tipo de destino estará disponível após a publicação do módulo de cartões e páginas.</p>',
+    'Perfil indisponível',
+    '<h1>Conteúdo temporariamente indisponível</h1><p>Este tipo de destino não está disponível no momento.</p>',
     423,
     method,
   );

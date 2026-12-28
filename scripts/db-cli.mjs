@@ -297,6 +297,54 @@ async function runVerifyRls(client) {
     await client.query('RELEASE SAVEPOINT sp_res_write');
     assertCheck('resolver_cannot_mutate_links', resolverWriteBlocked);
 
+    // Verificar RLS das tabelas da migration 002 (se aplicadas)
+    const hasProfiles = (
+      await client.query("SELECT to_regclass('public.likify_profiles') AS tbl")
+    ).rows[0]?.tbl;
+    if (hasProfiles) {
+      await client.query('RESET ROLE');
+      const profA = crypto.randomUUID();
+      const profB = crypto.randomUUID();
+      const pubProfA = 'DDDDDDDDDDDDDDDDDDDDDD';
+      const pubProfB = 'EEEEEEEEEEEEEEEEEEEEEE';
+      await client.query(
+        `INSERT INTO likify_public_ids (public_id, entity_kind, entity_id, owner_user_id, status)
+         VALUES ($1, 'card', $2, $3, 'active'), ($4, 'card', $5, $6, 'active')`,
+        [pubProfA, profA, userA, pubProfB, profB, userB],
+      );
+      await client.query(
+        `INSERT INTO likify_profiles (id, public_id, owner_user_id, kind, status)
+         VALUES ($1, $2, $3, 'card', 'active'), ($4, $5, $6, 'card', 'active')`,
+        [profA, pubProfA, userA, profB, pubProfB, userB],
+      );
+      const revProfA = (
+        await client.query(
+          `INSERT INTO likify_profile_revisions (profile_id, owner_user_id, rev_number, data, actor_user_id)
+           VALUES ($1, $2, 1, '{"name":"Marina"}'::jsonb, $2) RETURNING id`,
+          [profA, userA],
+        )
+      ).rows[0].id;
+
+      await client.query('SET LOCAL ROLE likify_app');
+      await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userA]);
+      const profRows = await client.query('SELECT id FROM likify_profiles');
+      assertCheck('owner_a_sees_only_own_profiles', profRows.rows.length === 1);
+
+      let profRevMutBlocked = false;
+      await client.query('SAVEPOINT sp_prof_rev');
+      try {
+        await client.query(
+          `UPDATE likify_profile_revisions SET rev_number = 9 WHERE id = $1`,
+          [revProfA],
+        );
+      } catch {
+        profRevMutBlocked = true;
+        await client.query('ROLLBACK TO SAVEPOINT sp_prof_rev');
+      }
+      await client.query('RELEASE SAVEPOINT sp_prof_rev');
+      assertCheck('profile_revision_immutable', profRevMutBlocked);
+    }
+
     const failed = checks.filter((c) => !c.ok);
     if (failed.length > 0) {
       throw new Error(`Falhas em verify-rls: ${failed.map((f) => f.name).join(', ')}`);

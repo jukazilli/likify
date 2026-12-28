@@ -8,6 +8,11 @@ import {
 import { checkDbHealth, type DbEnv } from './db';
 import { handleLinksApi } from './linksApi';
 import { PgLinksStore, type LinksStore } from './linksStore';
+import { handleMediaServe, handleMediaUpload, type R2BucketLike } from './mediaApi';
+import { handleSubmitReport } from './moderationApi';
+import { handleProfilesApi } from './profilesApi';
+import { PgProfilesStore, type ProfilesStore } from './profilesStore';
+import { handlePublicProfile } from './publicProfile';
 import { handlePublicResolver, type ExecutionContextLike } from './resolver';
 
 export interface AssetsBinding {
@@ -16,9 +21,11 @@ export interface AssetsBinding {
 
 export interface LikifyEnv extends AuthEnv, DbEnv {
   readonly ASSETS: AssetsBinding;
+  readonly MEDIA_BUCKET?: R2BucketLike;
   readonly PRODUCT_ID?: string;
   readonly ENV_NAME?: string;
   readonly __store?: LinksStore;
+  readonly __profilesStore?: ProfilesStore;
 }
 
 const PRIVATE_PATHS = ['/painel', '/entrar'];
@@ -80,11 +87,30 @@ export default {
     const method = request.method.toUpperCase();
 
     const store: LinksStore = env.__store ?? new PgLinksStore(env);
+    const profilesStore: ProfilesStore = env.__profilesStore ?? new PgProfilesStore(env);
 
-    // Public dynamic QR / short link resolver (isolated from SSO/ACCOUNT_SERVICE)
+    // Public dynamic QR / short link resolver (isolated from SSO)
     if (pathname.startsWith('/q/')) {
       const publicId = pathname.slice('/q/'.length).replace(/\/+$/, '');
-      return handlePublicResolver(request, publicId, store, ctx);
+      return handlePublicResolver(request, publicId, store, ctx, profilesStore);
+    }
+
+    // Public digital card (/c/:publicId and /c/:publicId.vcf)
+    if (pathname.startsWith('/c/')) {
+      const rawId = pathname.slice('/c/'.length).replace(/\/+$/, '');
+      return handlePublicProfile(request, 'card', rawId, profilesStore);
+    }
+
+    // Public bio links page (/p/:publicId)
+    if (pathname.startsWith('/p/')) {
+      const rawId = pathname.slice('/p/'.length).replace(/\/+$/, '');
+      return handlePublicProfile(request, 'bio', rawId, profilesStore);
+    }
+
+    // Controlled media serving from private R2 bucket
+    if (pathname.startsWith('/m/')) {
+      const assetId = pathname.slice('/m/'.length).replace(/\/+$/, '');
+      return handleMediaServe(assetId, profilesStore, env.MEDIA_BUCKET);
     }
 
     if (pathname === '/api/v1/health' && (method === 'GET' || method === 'HEAD')) {
@@ -92,11 +118,12 @@ export default {
       const payload = {
         ok: true,
         product: env.PRODUCT_ID ?? 'likify',
-        slice: 'fatia-2-3-sso-resolver-dinamico',
+        slice: 'fatia-4-5-perfis-midia-moderacao',
         env: env.ENV_NAME ?? 'local',
         db: health.db,
         likifyAppRole: health.likifyAppRole,
         ssoBound: Boolean(env.ACCOUNT_SERVICE),
+        mediaBound: Boolean(env.MEDIA_BUCKET),
       };
       return new Response(method === 'HEAD' ? null : JSON.stringify(payload), {
         status: 200,
@@ -122,6 +149,14 @@ export default {
       return handleAuthLogout(request, url, env, jsonResponse);
     }
 
+    if (pathname === '/api/v1/media' && method === 'POST') {
+      return handleMediaUpload(request, url, env, profilesStore, env.MEDIA_BUCKET, jsonResponse);
+    }
+
+    if (pathname === '/api/v1/reports' && method === 'POST') {
+      return handleSubmitReport(request, url, profilesStore, jsonResponse);
+    }
+
     const linksRes = await handleLinksApi({
       request,
       url,
@@ -130,6 +165,16 @@ export default {
       json: jsonResponse,
     });
     if (linksRes) return linksRes;
+
+    const profilesRes = await handleProfilesApi({
+      request,
+      url,
+      env,
+      store: profilesStore,
+      ...(env.MEDIA_BUCKET ? { mediaBucket: env.MEDIA_BUCKET } : {}),
+      json: jsonResponse,
+    });
+    if (profilesRes) return profilesRes;
 
     const assetResponse = await env.ASSETS.fetch(request);
     return withHeaders(
