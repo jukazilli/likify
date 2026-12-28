@@ -9,6 +9,7 @@ const STATIC_ROUTES = [
   '/link-na-bio',
   '/gerador-link-whatsapp',
   '/blog',
+  '/denunciar',
   '/sobre',
   '/privacidade',
   '/termos',

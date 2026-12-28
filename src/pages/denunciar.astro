@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { ReportForm } from '../components/moderation/ReportForm';
+---
+
+<BaseLayout
+  title="Denunciar abuso | Likify"
+  description="Canal público para reportar phishing, fraude ou uso indevido de links e QR Codes do Likify."
+  canonicalPath="/denunciar"
+>
+  <main class="wrap" style="padding-bottom: 72px;">
+    <div class="page-head">
+      <a class="muted" href="/">← Início</a>
+      <h1>Denunciar link ou perfil</h1>
+      <p>
+        Se você encontrou um QR Code, link curto, cartão ou página do Likify suspeito de golpe,
+        phishing ou abuso, envie o endereço abaixo para análise.
+      </p>
+    </div>
+
+    <ReportForm client:load />
+  </main>
+</BaseLayout>

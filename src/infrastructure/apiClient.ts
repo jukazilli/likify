@@ -5,6 +5,14 @@ import type {
   DynamicLinkView,
   LinkSummaryQuota,
 } from '../domain/links';
+import type { MediaKind } from '../domain/media';
+import type {
+  ModerationReason,
+  ProfileData,
+  ProfileDetailView,
+  ProfileKind,
+  ProfileView,
+} from '../domain/profiles';
 import type { QrColorHex } from '../domain/qr';
 
 export interface AuthMeResponse {
@@ -199,5 +207,138 @@ export async function deleteDynamicLink(
     return parseApiResponse(res);
   } catch {
     return { ok: false, status: 0, error: 'Falha de rede ao excluir o recurso.' };
+  }
+}
+
+export async function listProfiles(): Promise<ApiResult<{ readonly profiles: ProfileView[] }>> {
+  try {
+    const res = await fetch('/api/v1/profiles', { credentials: 'same-origin' });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao carregar perfis.' };
+  }
+}
+
+export async function getProfileDetail(profileId: string): Promise<ApiResult<ProfileDetailView>> {
+  try {
+    const res = await fetch(`/api/v1/profiles/${encodeURIComponent(profileId)}`, {
+      credentials: 'same-origin',
+    });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao carregar perfil.' };
+  }
+}
+
+export async function createProfile(
+  kind: ProfileKind,
+  data: ProfileData,
+): Promise<ApiResult<{ readonly profile: ProfileView }>> {
+  try {
+    const res = await fetch('/api/v1/profiles', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, data }),
+    });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao publicar perfil.' };
+  }
+}
+
+export async function updateProfile(
+  profileId: string,
+  expectedVersion: number,
+  data: ProfileData,
+): Promise<ApiResult<{ readonly profile: ProfileView }>> {
+  try {
+    const res = await fetch(`/api/v1/profiles/${encodeURIComponent(profileId)}`, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expectedVersion, data }),
+    });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao salvar alterações.' };
+  }
+}
+
+export async function setProfilePaused(
+  profileId: string,
+  paused: boolean,
+): Promise<ApiResult<{ readonly profile: ProfileView }>> {
+  const suffix = paused ? 'pause' : 'reactivate';
+  try {
+    const res = await fetch(`/api/v1/profiles/${encodeURIComponent(profileId)}/${suffix}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao alterar status do perfil.' };
+  }
+}
+
+export async function deleteProfile(
+  profileId: string,
+): Promise<ApiResult<{ readonly ok: true; readonly deleted: true }>> {
+  try {
+    const res = await fetch(`/api/v1/profiles/${encodeURIComponent(profileId)}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao excluir o perfil.' };
+  }
+}
+
+export async function uploadProfileMedia(
+  kind: MediaKind,
+  blob: Blob,
+): Promise<
+  ApiResult<{
+    readonly asset: {
+      readonly id: string;
+      readonly kind: MediaKind;
+      readonly width: number;
+      readonly height: number;
+      readonly bytesSize: number;
+      readonly url: string;
+    };
+  }>
+> {
+  try {
+    const form = new FormData();
+    form.append('kind', kind);
+    form.append('file', blob, `${kind}.webp`);
+    const res = await fetch('/api/v1/media', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: form,
+    });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao enviar imagem.' };
+  }
+}
+
+export async function submitModerationReport(input: {
+  readonly publicId: string;
+  readonly reason: ModerationReason;
+  readonly details: string;
+}): Promise<ApiResult<{ readonly ok: true; readonly message: string }>> {
+  try {
+    const res = await fetch('/api/v1/reports', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    return parseApiResponse(res);
+  } catch {
+    return { ok: false, status: 0, error: 'Falha de rede ao enviar denúncia.' };
   }
 }

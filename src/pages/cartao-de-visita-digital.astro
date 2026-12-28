@@ -1,64 +1,20 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { ProfileEditorApp } from '../components/profiles/ProfileEditorApp';
 ---
 
 <BaseLayout
   title="Cartão de visita digital com vCard | Likify"
-  description="Reúna nome, profissão, WhatsApp, e-mail, site e campos personalizados em um cartão digital compartilhável por link e QR Code."
+  description="Personalize seu cartão de contato digital com foto, capa, links, campos personalizados e prévia mobile ao vivo."
   canonicalPath="/cartao-de-visita-digital"
 >
-  <main class="wrap">
+  <main class="wrap editor-page">
     <div class="page-head">
       <a class="muted" href="/">← Ferramentas</a>
-      <h1>Cartão de visita digital</h1>
-      <p>
-        Apresente seu trabalho com identidade clara e permita que clientes salvem seu contato na
-        agenda do celular.
-      </p>
+      <h1>Cartão digital</h1>
+      <p>Crie uma apresentação que tenha a sua identidade, com prévia em tempo real.</p>
     </div>
 
-    <section class="panel" style="max-width: 820px;">
-      <h2>Gere um QR de contato agora ou conheça o cartão online</h2>
-      <p class="space">
-        Enquanto o editor com hospedagem e atualização de cartão online entra no ar junto com a
-        conta Satortenet, você já pode gerar um <strong
-          >QR Code estático de contato (vCard 3.0)</strong
-        >{' '}
-        diretamente no navegador, com nome, empresa, cargo, telefone, e-mail, site e observação.
-      </p>
-      <div class="alert space">
-        <strong>Atenção sobre privacidade:</strong> publique apenas dados comerciais ou que você deseja
-        tornar públicos. Contatos já importados para a agenda de outra pessoa não são atualizados automaticamente
-        quando você altera seus dados.
-      </div>
-      <div class="hstack space">
-        <a class="btn" href="/gerador-qr-code?tipo=vcard">Criar QR de contato (vCard)</a>
-        <a class="btn light" href="/blog/cartao">O que colocar no cartão</a>
-      </div>
-    </section>
-
-    <section class="info-grid">
-      <article class="info-card">
-        <h3>Campos personalizados</h3>
-        <p>
-          O cartão online planejado suporta até 15 campos extras (texto, link, telefone e e-mail) e
-          até 20 links externos, ocultando automaticamente campos vazios.
-        </p>
-      </article>
-      <article class="info-card">
-        <h3>Compatibilidade vCard</h3>
-        <p>
-          Exportação em formato vCard 3.0 com acentos e escape de caracteres especiais para abrir
-          corretamente em agendas móveis.
-        </p>
-      </article>
-      <article class="info-card">
-        <h3>Sem cadastro para quem visita</h3>
-        <p>
-          Qualquer pessoa que recebe seu link ou escaneia seu QR Code visualiza os canais e salva o
-          contato sem precisar criar conta.
-        </p>
-      </article>
-    </section>
+    <ProfileEditorApp client:load kind="card" />
   </main>
 </BaseLayout>

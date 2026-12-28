@@ -128,6 +128,9 @@ test.describe('Likify Fatia 1 — E2E & Accessibility', () => {
       '/',
       '/gerador-qr-code',
       '/gerador-link-whatsapp',
+      '/cartao-de-visita-digital',
+      '/link-na-bio',
+      '/denunciar',
       '/entrar',
       '/painel',
       '/blog',
@@ -142,6 +145,43 @@ test.describe('Likify Fatia 1 — E2E & Accessibility', () => {
         );
         expect(overflow, `Overflow on ${route} at ${vp.width}px`).toBeLessThanOrEqual(1);
       }
+    }
+  });
+
+  test('digital card editor updates live mobile preview and passes axe WCAG 2.2 AA', async ({
+    page,
+  }) => {
+    await page.goto('/cartao-de-visita-digital');
+    await page.getByLabel('Nome completo').fill('Marina Costa');
+    await page.getByLabel('Profissão ou cargo').fill('Arquiteta');
+    await page.getByRole('button', { name: 'Adicionar link' }).click();
+    await page.getByLabel('Título').fill('Instagram');
+    await page.getByLabel('URL').fill('https://instagram.com/marina');
+    await page.getByRole('button', { name: 'Menta' }).click();
+
+    const preview = page.locator('#live-preview-shell');
+    await expect(preview).toContainText('Marina Costa');
+    await expect(preview).toContainText('Arquiteta');
+    await expect(preview).toContainText('Instagram');
+    await expect(preview.locator('.phone')).toHaveClass(/mint/);
+
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    const severe = axe.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+    expect(severe).toEqual([]);
+  });
+
+  test('bio editor and abuse report pages pass axe WCAG 2.2 AA', async ({ page }) => {
+    for (const route of ['/link-na-bio', '/denunciar']) {
+      await page.goto(route);
+      const axe = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+        .analyze();
+      const severe = axe.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(severe).toEqual([]);
     }
   });
 

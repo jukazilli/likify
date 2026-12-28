@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { QrCode } from 'lucide-react';
+import { CreditCard, FileText, QrCode } from 'lucide-react';
 import {
   LIKIFY_QUOTAS,
   summarizeDestination,
@@ -9,21 +9,26 @@ import {
   type DynamicLinkView,
   type LinkSummaryQuota,
 } from '../../domain/links';
+import type { ProfileView } from '../../domain/profiles';
 import { generateQrPngDataUrl, generateQrSvg } from '../../domain/qr';
 import {
   deleteDynamicLink,
+  deleteProfile,
   fetchAuthMe,
   getDynamicLinkDetail,
   listDynamicLinks,
+  listProfiles,
   logoutSession,
   restoreLinkRevision,
   setLinkPaused,
+  setProfilePaused,
   updateLinkDestination,
 } from '../../infrastructure/apiClient';
 import { clearPendingQrDraft } from '../../infrastructure/draftStore';
 import { Toast, type ToastMessage } from '../ui/Toast';
 
-type EditDestType = 'url' | 'text' | 'whatsapp';
+type EditDestType = 'url' | 'text' | 'whatsapp' | 'card' | 'bio';
+type DashboardFilter = 'all' | 'qr' | 'card' | 'bio';
 
 function downloadData(href: string, filename: string): void {
   const link = document.createElement('a');
@@ -52,6 +57,8 @@ export function DashboardApp() {
   const [ssoConfigured, setSsoConfigured] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [links, setLinks] = useState<DynamicLinkView[]>([]);
+  const [profiles, setProfiles] = useState<ProfileView[]>([]);
+  const [filter, setFilter] = useState<DashboardFilter>('all');
   const [quota, setQuota] = useState<LinkSummaryQuota>({
     used: 0,
     max: LIKIFY_QUOTAS.MAX_DYNAMIC_LINKS,
@@ -66,8 +73,10 @@ export function DashboardApp() {
   const [editText, setEditText] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editMessage, setEditMessage] = useState('');
+  const [editProfileId, setEditProfileId] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<DynamicLinkView | null>(null);
+  const [confirmDeleteProfile, setConfirmDeleteProfile] = useState<ProfileView | null>(null);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastIdRef = useRef(0);
@@ -81,13 +90,16 @@ export function DashboardApp() {
 
   const refreshLinks = useCallback(async () => {
     setLoadError('');
-    const res = await listDynamicLinks();
-    if (!res.ok) {
-      setLoadError(res.error);
+    const [linksRes, profilesRes] = await Promise.all([listDynamicLinks(), listProfiles()]);
+    if (!linksRes.ok) {
+      setLoadError(linksRes.error);
       return;
     }
-    setLinks(res.data.links);
-    setQuota(res.data.quota);
+    setLinks(linksRes.data.links);
+    setQuota(linksRes.data.quota);
+    if (profilesRes.ok) {
+      setProfiles(profilesRes.data.profiles);
+    }
   }, []);
 
   useEffect(() => {
@@ -134,6 +146,13 @@ export function DashboardApp() {
       setEditMessage(dest.message);
       setEditUrl('');
       setEditText('');
+    } else if (dest.type === 'card' || dest.type === 'bio') {
+      setEditType(dest.type);
+      setEditProfileId(dest.profileId);
+      setEditUrl('');
+      setEditText('');
+      setEditPhone('');
+      setEditMessage('');
     }
     const svg = await generateQrSvg(detail.link.canonicalUrl, {
       color: detail.link.qrColor,
@@ -150,6 +169,10 @@ export function DashboardApp() {
       destination = { type: 'url', url: editUrl };
     } else if (editType === 'text') {
       destination = { type: 'text', text: editText };
+    } else if (editType === 'card' || editType === 'bio') {
+      const targetProfile = profiles.find((p) => p.kind === editType);
+      const idToUse = editProfileId || targetProfile?.id || '';
+      destination = { type: editType, profileId: idToUse };
     } else {
       destination = { type: 'whatsapp', phone: editPhone, message: editMessage, url: '' };
     }
@@ -219,6 +242,29 @@ export function DashboardApp() {
     }
     await refreshLinks();
     showToast('QR Code excluído permanentemente. O endereço nunca será reutilizado.');
+  };
+
+  const handleToggleProfilePause = async (profile: ProfileView) => {
+    const pause = profile.status === 'active';
+    const res = await setProfilePaused(profile.id, pause);
+    if (!res.ok) {
+      showToast(res.error, 'error');
+      return;
+    }
+    await refreshLinks();
+    showToast(pause ? 'Perfil pausado.' : 'Perfil reativado.');
+  };
+
+  const handleConfirmDeleteProfile = async () => {
+    if (!confirmDeleteProfile) return;
+    const res = await deleteProfile(confirmDeleteProfile.id);
+    if (!res.ok) {
+      showToast(res.error, 'error');
+      return;
+    }
+    setConfirmDeleteProfile(null);
+    await refreshLinks();
+    showToast('Perfil excluído permanentemente. O endereço não será reutilizado.');
   };
 
   const handleDownloadQr = async (link: DynamicLinkView, format: 'svg' | 'png') => {
@@ -306,6 +352,35 @@ export function DashboardApp() {
             </a>
           </div>
         </section>
+        {confirmDeleteProfile && (
+          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="del-prof-title">
+            <section className="panel">
+              <h3 id="del-prof-title">Excluir perfil permanentemente?</h3>
+              <p className="space">
+                O endereço <code>{confirmDeleteProfile.canonicalUrl}</code> deixará de abrir (HTTP
+                410) e as imagens vinculadas serão removidas. Esta ação é irreversível.
+              </p>
+              <div className="btnrow">
+                <button
+                  type="button"
+                  className="btn light"
+                  onClick={() => setConfirmDeleteProfile(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ backgroundColor: 'var(--error)' }}
+                  onClick={handleConfirmDeleteProfile}
+                >
+                  Excluir definitivamente
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
         <Toast message={toast} onDismiss={dismissToast} />
       </main>
     );
@@ -338,6 +413,12 @@ export function DashboardApp() {
                 <option value="url">Site ou link</option>
                 <option value="text">Mensagem de texto</option>
                 <option value="whatsapp">WhatsApp</option>
+                {profiles.some((p) => p.kind === 'card' && p.status === 'active') && (
+                  <option value="card">Meu cartão digital</option>
+                )}
+                {profiles.some((p) => p.kind === 'bio' && p.status === 'active') && (
+                  <option value="bio">Minha página de links</option>
+                )}
               </select>
 
               {editType === 'url' && (
@@ -383,6 +464,13 @@ export function DashboardApp() {
                     onChange={(e) => setEditMessage(e.target.value)}
                   />
                 </>
+              )}
+
+              {(editType === 'card' || editType === 'bio') && (
+                <div className="alert space">
+                  Este QR Code redirecionará diretamente para o seu{' '}
+                  {editType === 'card' ? 'cartão digital' : 'perfil de links'} publicado.
+                </div>
               )}
 
               <div className="alert">
@@ -475,6 +563,35 @@ export function DashboardApp() {
             </aside>
           </div>
         </div>
+        {confirmDeleteProfile && (
+          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="del-prof-title">
+            <section className="panel">
+              <h3 id="del-prof-title">Excluir perfil permanentemente?</h3>
+              <p className="space">
+                O endereço <code>{confirmDeleteProfile.canonicalUrl}</code> deixará de abrir (HTTP
+                410) e as imagens vinculadas serão removidas. Esta ação é irreversível.
+              </p>
+              <div className="btnrow">
+                <button
+                  type="button"
+                  className="btn light"
+                  onClick={() => setConfirmDeleteProfile(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ backgroundColor: 'var(--error)' }}
+                  onClick={handleConfirmDeleteProfile}
+                >
+                  Excluir definitivamente
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
         <Toast message={toast} onDismiss={dismissToast} />
       </main>
     );
@@ -509,11 +626,15 @@ export function DashboardApp() {
           </div>
           <div className="kpi">
             <p>Cartões digitais</p>
-            <strong>0/{LIKIFY_QUOTAS.MAX_CARDS}</strong>
+            <strong>
+              {profiles.filter((p) => p.kind === 'card').length}/{LIKIFY_QUOTAS.MAX_CARDS}
+            </strong>
           </div>
           <div className="kpi">
             <p>Páginas de links</p>
-            <strong>0/{LIKIFY_QUOTAS.MAX_BIOS}</strong>
+            <strong>
+              {profiles.filter((p) => p.kind === 'bio').length}/{LIKIFY_QUOTAS.MAX_BIOS}
+            </strong>
           </div>
         </div>
 
@@ -524,13 +645,36 @@ export function DashboardApp() {
         )}
 
         <section className="panel">
-          <h3>Seus QR Codes dinâmicos e links curtos</h3>
-          {links.length === 0 ? (
-            <p className="space">
-              Nenhum QR Code dinâmico publicado ainda. Crie o primeiro para testar a edição de
-              destino sem reimprimir.
-            </p>
-          ) : (
+          <div className="section-head" style={{ marginBottom: 14 }}>
+            <h3>Seus recursos</h3>
+            <div
+              className="switches"
+              style={{ margin: 0 }}
+              role="group"
+              aria-label="Filtrar recursos"
+            >
+              {(
+                [
+                  ['all', 'Todos'],
+                  ['qr', 'QR e links'],
+                  ['card', 'Cartões'],
+                  ['bio', 'Páginas'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`chip${filter === id ? ' active' : ''}`}
+                  aria-pressed={filter === id}
+                  onClick={() => setFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(filter === 'all' || filter === 'qr') &&
             links.map((link) => {
               const badge = statusBadge(link.status);
               return (
@@ -584,7 +728,70 @@ export function DashboardApp() {
                   </div>
                 </div>
               );
-            })
+            })}
+
+          {profiles
+            .filter((p) => filter === 'all' || filter === p.kind)
+            .map((p) => {
+              const badge = statusBadge(p.status);
+              const editHref = p.kind === 'card' ? '/cartao-de-visita-digital' : '/link-na-bio';
+              return (
+                <div key={p.id} className="dash-card">
+                  <span
+                    className={`ico compact${p.kind === 'card' ? ' mint' : ''}`}
+                    aria-hidden="true"
+                  >
+                    {p.kind === 'card' ? <CreditCard size={20} /> : <FileText size={20} />}
+                  </span>
+                  <div>
+                    <div className="hstack">
+                      <strong>{p.data.name}</strong>
+                      <span className={badge.cls}>{badge.label}</span>
+                    </div>
+                    <p className="note break">{p.canonicalUrl}</p>
+                    <p className="note">
+                      {p.kind === 'card' ? 'Cartão digital' : 'Página de links'} · versão v
+                      {p.version}
+                    </p>
+                  </div>
+                  <div className="hstack">
+                    <a className="btn light small" href={editHref}>
+                      Editar
+                    </a>
+                    <button
+                      type="button"
+                      className="btn light small"
+                      onClick={() => handleCopyUrl(p.canonicalUrl)}
+                    >
+                      Copiar link
+                    </button>
+                    {p.status !== 'suspended' && (
+                      <button
+                        type="button"
+                        className="btn light small"
+                        onClick={() => handleToggleProfilePause(p)}
+                      >
+                        {p.status === 'paused' ? 'Reativar' : 'Pausar'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      style={{ color: 'var(--error)' }}
+                      onClick={() => setConfirmDeleteProfile(p)}
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+          {((filter === 'qr' && links.length === 0) ||
+            (filter === 'card' && !profiles.some((p) => p.kind === 'card')) ||
+            (filter === 'bio' && !profiles.some((p) => p.kind === 'bio')) ||
+            (filter === 'all' && links.length === 0 && profiles.length === 0)) && (
+            <p className="space">Nenhum recurso publicado nesta categoria ainda.</p>
           )}
         </section>
 
@@ -616,6 +823,35 @@ export function DashboardApp() {
                 className="btn"
                 style={{ backgroundColor: 'var(--error)' }}
                 onClick={handleConfirmDelete}
+              >
+                Excluir definitivamente
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {confirmDeleteProfile && (
+        <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="del-prof-title">
+          <section className="panel">
+            <h3 id="del-prof-title">Excluir perfil permanentemente?</h3>
+            <p className="space">
+              O endereço <code>{confirmDeleteProfile.canonicalUrl}</code> deixará de abrir (HTTP
+              410) e as imagens vinculadas serão removidas. Esta ação é irreversível.
+            </p>
+            <div className="btnrow">
+              <button
+                type="button"
+                className="btn light"
+                onClick={() => setConfirmDeleteProfile(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ backgroundColor: 'var(--error)' }}
+                onClick={handleConfirmDeleteProfile}
               >
                 Excluir definitivamente
               </button>
