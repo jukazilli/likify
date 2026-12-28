@@ -1,0 +1,61 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Entrar | Likify"
+  description="Acesse seu painel do Likify usando sua conta central Satortenet."
+  canonicalPath="/entrar"
+>
+  <main class="wrap section" style="max-width: 560px; padding-block: 72px;">
+    <section class="panel" style="text-align: center;">
+      <div class="eyebrow">Conta Satortenet</div>
+      <h1 style="font-size: clamp(28px, 4vw, 36px);">Gerencie seus QR Codes e links</h1>
+      <p class="space">
+        Use sua conta gratuita Satortenet para publicar QR Codes dinâmicos, editar destinos sem
+        reimprimir e acompanhar acessos agregados.
+      </p>
+
+      <div id="auth-error-box" class="alert danger space" style="display: none;" role="alert"></div>
+
+      <div class="hstack space" style="justify-content: center;">
+        <a class="btn" id="sso-login-btn" href="/api/v1/auth/sso/login?returnTo=/painel">
+          Entrar com Satortenet
+        </a>
+        <a class="btn light" href="/gerador-qr-code">Criar QR estático grátis</a>
+      </div>
+
+      <p class="note space">
+        As ferramentas estáticas (QR Code estático e gerador de link do WhatsApp) continuam
+        gratuitas sem necessidade de cadastro.
+      </p>
+    </section>
+  </main>
+
+  <script is:inline>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var authErr = params.get('auth');
+      var returnTo = params.get('returnTo');
+      var loginBtn = document.getElementById('sso-login-btn');
+      if (loginBtn && returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+        loginBtn.setAttribute(
+          'href',
+          '/api/v1/auth/sso/login?returnTo=' + encodeURIComponent(returnTo),
+        );
+      }
+      var box = document.getElementById('auth-error-box');
+      if (!box || !authErr) return;
+      var messages = {
+        unavailable:
+          'A integração com a conta central Satortenet ainda não está ativa neste ambiente. Você pode gerar QR Codes estáticos gratuitamente sem login.',
+        state_mismatch: 'A validação de segurança do login expirou. Tente entrar novamente.',
+        exchange_failed: 'Não foi possível concluir a autenticação agora. Tente novamente.',
+        invalid_session: 'Sessão inválida retornada pelo servidor de contas.',
+        error: 'Não foi possível iniciar o login. Tente novamente.',
+      };
+      box.textContent = messages[authErr] || messages.error;
+      box.style.display = 'block';
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DashboardApp } from '../components/dashboard/DashboardApp';
+---
+
+<BaseLayout
+  title="Meus recursos | Likify"
+  description="Gerencie seus QR Codes dinâmicos, links curtos e destinos publicados no Likify."
+  canonicalPath="/painel"
+>
+  <DashboardApp client:load />
+</BaseLayout>

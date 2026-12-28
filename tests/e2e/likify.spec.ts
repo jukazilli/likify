@@ -124,7 +124,15 @@ test.describe('Likify Fatia 1 — E2E & Accessibility', () => {
   });
 
   test('no horizontal overflow across 360/390/768/1280 viewports', async ({ page }) => {
-    const routes = ['/', '/gerador-qr-code', '/gerador-link-whatsapp', '/blog', '/blog/cardapio'];
+    const routes = [
+      '/',
+      '/gerador-qr-code',
+      '/gerador-link-whatsapp',
+      '/entrar',
+      '/painel',
+      '/blog',
+      '/blog/cardapio',
+    ];
     for (const vp of VIEWPORTS) {
       await page.setViewportSize(vp);
       for (const route of routes) {
@@ -134,6 +142,23 @@ test.describe('Likify Fatia 1 — E2E & Accessibility', () => {
         );
         expect(overflow, `Overflow on ${route} at ${vp.width}px`).toBeLessThanOrEqual(1);
       }
+    }
+  });
+
+  test('login and dashboard pages show honest unauthenticated state without axe violations', async ({
+    page,
+  }) => {
+    for (const route of ['/entrar', '/painel']) {
+      await page.goto(route);
+      await expect(page.locator('body')).not.toContainText('Continuar demonstração');
+      await expect(page.locator('body')).not.toContainText('/q/preview-');
+      const axe = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+        .analyze();
+      const severe = axe.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(severe).toEqual([]);
     }
   });
 });

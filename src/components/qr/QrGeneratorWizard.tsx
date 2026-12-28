@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Lock, QrCode } from 'lucide-react';
 import {
+  validateDynamicDestination,
+  validateLinkName,
+  type AuthUser,
+  type DynamicDestination,
+  type DynamicLinkView,
+} from '../../domain/links';
+import {
   buildQrPayload,
   generateQrPngDataUrl,
   generateQrSvg,
@@ -14,6 +21,13 @@ import {
   type QrStaticType,
   type WifiEncryption,
 } from '../../domain/qr';
+import { createDynamicLink, fetchAuthMe } from '../../infrastructure/apiClient';
+import {
+  clearPendingQrDraft,
+  loadPendingQrDraft,
+  savePendingQrDraft,
+  type PendingDynamicType,
+} from '../../infrastructure/draftStore';
 import { Toast, type ToastMessage } from '../ui/Toast';
 
 type QrMode = 'static' | 'dynamic';
@@ -33,7 +47,10 @@ const STATIC_TYPE_OPTIONS: readonly {
   { id: 'vcard', label: 'Contato (vCard)', description: 'Salve dados na agenda' },
 ];
 
+const DYNAMIC_TYPE_OPTIONS = STATIC_TYPE_OPTIONS.slice(0, 3);
+
 interface FormState {
+  name: string;
   url: string;
   text: string;
   phone: string;
@@ -55,6 +72,7 @@ interface FormState {
 }
 
 const INITIAL_FORM: FormState = {
+  name: '',
   url: '',
   text: '',
   phone: '',
@@ -137,6 +155,10 @@ export function QrGeneratorWizard({
   const [invalidFieldId, setInvalidFieldId] = useState<string | null>(null);
   const [previewSvg, setPreviewSvg] = useState<string>('');
   const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [ssoConfigured, setSsoConfigured] = useState<boolean>(false);
+  const [publishedLink, setPublishedLink] = useState<DynamicLinkView | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastIdRef = useRef(0);
 
@@ -147,12 +169,12 @@ export function QrGeneratorWizard({
 
   const dismissToast = useCallback(() => setToast(null), []);
 
-  // Honor query string ?url=... or ?tipo=... only for local pre-filling (never uploaded or logged).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramMode = params.get('modo');
     const paramType = params.get('tipo');
     const paramUrl = params.get('url');
+    const shouldResume = params.get('retomar') === '1';
 
     if (paramMode === 'dinamico') {
       setMode('dynamic');
@@ -165,6 +187,28 @@ export function QrGeneratorWizard({
       setQrType('url');
       setStep(1);
     }
+    if (shouldResume) {
+      const draft = loadPendingQrDraft();
+      if (draft) {
+        setMode('dynamic');
+        setQrType(draft.destType);
+        setColor(draft.qrColor);
+        setForm((prev) => ({
+          ...prev,
+          name: draft.name,
+          url: draft.url,
+          text: draft.text,
+          phone: draft.phone,
+          message: draft.message,
+        }));
+        setStep(2);
+      }
+    }
+
+    fetchAuthMe().then((me) => {
+      setSsoConfigured(me.ssoConfigured);
+      setUser(me.authenticated && me.user ? me.user : null);
+    });
   }, []);
 
   const builtPayload = useMemo(() => {
@@ -172,12 +216,21 @@ export function QrGeneratorWizard({
     return buildQrPayload(toPayloadInput(qrType, form));
   }, [mode, qrType, form]);
 
-  const previewTarget = builtPayload?.ok ? builtPayload.payload : '';
-  const byteLength = builtPayload?.ok ? builtPayload.byteLength : measureUtf8Bytes(previewTarget);
+  const previewTarget =
+    mode === 'dynamic'
+      ? (publishedLink?.canonicalUrl ?? '')
+      : builtPayload?.ok
+        ? builtPayload.payload
+        : '';
+
+  const byteLength =
+    mode === 'static' && builtPayload?.ok
+      ? builtPayload.byteLength
+      : measureUtf8Bytes(previewTarget);
 
   useEffect(() => {
     let cancelled = false;
-    if (mode !== 'static' || !previewTarget) {
+    if (!previewTarget) {
       setPreviewSvg('');
       return undefined;
     }
@@ -185,17 +238,13 @@ export function QrGeneratorWizard({
     generateQrSvg(previewTarget, {
       color,
       ecLevel: 'M',
-      ariaLabel: 'Prévia do QR Code estático',
+      ariaLabel: mode === 'dynamic' ? 'QR Code dinâmico publicado' : 'Prévia do QR Code estático',
     })
       .then((svg) => {
-        if (!cancelled) {
-          setPreviewSvg(svg);
-        }
+        if (!cancelled) setPreviewSvg(svg);
       })
       .catch(() => {
-        if (!cancelled) {
-          setPreviewSvg('');
-        }
+        if (!cancelled) setPreviewSvg('');
       });
 
     return () => {
@@ -212,6 +261,7 @@ export function QrGeneratorWizard({
   };
 
   const resetWizard = () => {
+    clearPendingQrDraft();
     setMode('static');
     setStep(0);
     setQrType('url');
@@ -221,19 +271,105 @@ export function QrGeneratorWizard({
     setFieldError('');
     setInvalidFieldId(null);
     setPreviewSvg('');
+    setPublishedLink(null);
   };
 
-  const handleNext = () => {
-    if (mode === 'dynamic') {
-      showToast(
-        'A publicação de QR Code dinâmico estará disponível na integração com a conta Satortenet.',
-        'error',
-      );
+  const validateDynamicInputs = ():
+    | { readonly ok: true; readonly name: string; readonly destination: DynamicDestination }
+    | { readonly ok: false; readonly error: string; readonly field?: string } => {
+    const nameCheck = validateLinkName(form.name);
+    if (!nameCheck.ok) {
+      return { ok: false, error: nameCheck.error, field: 'name' };
+    }
+    const candidate =
+      qrType === 'url'
+        ? { type: 'url', url: form.url }
+        : qrType === 'text'
+          ? { type: 'text', text: form.text }
+          : { type: 'whatsapp', phone: form.phone, message: form.message };
+    const destCheck = validateDynamicDestination(candidate);
+    if (!destCheck.ok) {
+      return destCheck;
+    }
+    return { ok: true, name: nameCheck.name, destination: destCheck.destination };
+  };
+
+  const handlePublishDynamic = async () => {
+    const validated = validateDynamicInputs();
+    if (!validated.ok) {
+      setFieldError(validated.error);
+      setInvalidFieldId(validated.field ? `qr-${validated.field}` : null);
+      showToast(validated.error, 'error');
       return;
     }
 
+    if (!user) {
+      const dynamicType: PendingDynamicType =
+        qrType === 'text' || qrType === 'whatsapp' ? qrType : 'url';
+      savePendingQrDraft({
+        name: form.name,
+        destType: dynamicType,
+        url: form.url,
+        text: form.text,
+        phone: form.phone,
+        message: form.message,
+        qrColor: color,
+      });
+      window.location.href = `/api/v1/auth/sso/login?returnTo=${encodeURIComponent('/gerador-qr-code?modo=dinamico&retomar=1')}`;
+      return;
+    }
+
+    setIsPublishing(true);
+    try {
+      const res = await createDynamicLink({
+        name: validated.name,
+        qrColor: color,
+        destination: validated.destination,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (!res.ok) {
+        setFieldError(res.error);
+        showToast(res.error, 'error');
+        return;
+      }
+      clearPendingQrDraft();
+      setPublishedLink(res.data.link);
+      setStep(3);
+      showToast('QR Code dinâmico publicado com endereço permanente.');
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleNext = () => {
     if (step === 0) {
+      if (mode === 'dynamic' && !['url', 'text', 'whatsapp'].includes(qrType)) {
+        setQrType('url');
+      }
       setStep(1);
+      return;
+    }
+
+    if (mode === 'dynamic') {
+      const validated = validateDynamicInputs();
+      if (!validated.ok) {
+        setFieldError(validated.error);
+        setInvalidFieldId(validated.field ? `qr-${validated.field}` : null);
+        showToast(validated.error, 'error');
+        if (validated.field) {
+          document.getElementById(`qr-${validated.field}`)?.focus();
+        }
+        return;
+      }
+      setFieldError('');
+      setInvalidFieldId(null);
+      if (step === 1) {
+        setStep(2);
+        return;
+      }
+      if (step === 2) {
+        void handlePublishDynamic();
+      }
       return;
     }
 
@@ -243,8 +379,7 @@ export function QrGeneratorWizard({
       setInvalidFieldId(result.field ? `qr-${result.field}` : null);
       showToast(result.error, 'error');
       if (result.field) {
-        const el = document.getElementById(`qr-${result.field}`);
-        el?.focus();
+        document.getElementById(`qr-${result.field}`)?.focus();
       }
       return;
     }
@@ -263,21 +398,32 @@ export function QrGeneratorWizard({
     }
   };
 
+  const activeExportPayload =
+    mode === 'dynamic'
+      ? (publishedLink?.canonicalUrl ?? '')
+      : builtPayload?.ok
+        ? builtPayload.payload
+        : '';
+
   const handleDownloadSvg = async () => {
-    if (!builtPayload?.ok) {
-      showToast('Corrija os dados antes de baixar o QR Code.', 'error');
+    if (!activeExportPayload) {
+      showToast('Conclua a geração antes de baixar o QR Code.', 'error');
       return;
     }
     setIsExporting(true);
     try {
-      const svg = await generateQrSvg(builtPayload.payload, {
+      const svg = await generateQrSvg(activeExportPayload, {
         color,
         ecLevel: 'M',
-        ariaLabel: 'QR Code estático gerado pelo Likify',
+        ariaLabel: 'QR Code gerado pelo Likify',
       });
       const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
       const blobUrl = URL.createObjectURL(blob);
-      triggerDownload(blobUrl, `likify-qr-${qrType}.svg`);
+      const filename =
+        mode === 'dynamic' && publishedLink
+          ? `likify-${publishedLink.publicId}.svg`
+          : `likify-qr-${qrType}.svg`;
+      triggerDownload(blobUrl, filename);
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
       showToast('Arquivo SVG baixado com sucesso.');
     } catch {
@@ -288,18 +434,22 @@ export function QrGeneratorWizard({
   };
 
   const handleDownloadPng = async () => {
-    if (!builtPayload?.ok) {
-      showToast('Corrija os dados antes de baixar o QR Code.', 'error');
+    if (!activeExportPayload) {
+      showToast('Conclua a geração antes de baixar o QR Code.', 'error');
       return;
     }
     setIsExporting(true);
     try {
-      const dataUrl = await generateQrPngDataUrl(builtPayload.payload, {
+      const dataUrl = await generateQrPngDataUrl(activeExportPayload, {
         color,
         ecLevel: 'M',
         width: exportSize,
       });
-      triggerDownload(dataUrl, `likify-qr-${qrType}-${exportSize}px.png`);
+      const filename =
+        mode === 'dynamic' && publishedLink
+          ? `likify-${publishedLink.publicId}-${exportSize}px.png`
+          : `likify-qr-${qrType}-${exportSize}px.png`;
+      triggerDownload(dataUrl, filename);
       showToast(`Arquivo PNG (${exportSize}×${exportSize} px) baixado com sucesso.`);
     } catch {
       showToast('Não foi possível gerar o arquivo PNG. Tente novamente.', 'error');
@@ -308,29 +458,28 @@ export function QrGeneratorWizard({
     }
   };
 
-  const isPublicSensitiveType = qrType === 'wifi' || qrType === 'vcard';
+  const isPublicSensitiveType = mode === 'static' && (qrType === 'wifi' || qrType === 'vcard');
+  const availableTypes = mode === 'dynamic' ? DYNAMIC_TYPE_OPTIONS : STATIC_TYPE_OPTIONS;
 
   return (
     <>
       <div className="work">
         <section className="panel" aria-label="Configuração do QR Code">
-          {mode === 'static' && (
-            <div className="stepper" role="list" aria-label="Etapas">
-              {STEP_LABELS.map((label, index) => (
-                <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  {index > 0 && <span className="line" aria-hidden="true" />}
-                  <span
-                    role="listitem"
-                    className={`step${index === step ? ' active' : index < step ? ' done' : ''}`}
-                    aria-current={index === step ? 'step' : undefined}
-                  >
-                    <i aria-hidden="true">{index < step ? <Check size={14} /> : index + 1}</i>
-                    {label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="stepper" role="list" aria-label="Etapas">
+            {STEP_LABELS.map((label, index) => (
+              <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                {index > 0 && <span className="line" aria-hidden="true" />}
+                <span
+                  role="listitem"
+                  className={`step${index === step ? ' active' : index < step ? ' done' : ''}`}
+                  aria-current={index === step ? 'step' : undefined}
+                >
+                  <i aria-hidden="true">{index < step ? <Check size={14} /> : index + 1}</i>
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
 
           {step === 0 && (
             <>
@@ -342,6 +491,7 @@ export function QrGeneratorWizard({
                   aria-pressed={mode === 'static'}
                   onClick={() => {
                     setMode('static');
+                    setPublishedLink(null);
                     setFieldError('');
                   }}
                 >
@@ -357,6 +507,9 @@ export function QrGeneratorWizard({
                   aria-pressed={mode === 'dynamic'}
                   onClick={() => {
                     setMode('dynamic');
+                    if (!['url', 'text', 'whatsapp'].includes(qrType)) {
+                      setQrType('url');
+                    }
                     setFieldError('');
                   }}
                 >
@@ -368,59 +521,57 @@ export function QrGeneratorWizard({
                 </button>
               </div>
 
-              {mode === 'static' ? (
-                <>
-                  <h3>O que deseja compartilhar?</h3>
-                  <div className="optgrid" role="group" aria-label="Tipo de conteúdo">
-                    {STATIC_TYPE_OPTIONS.map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className={`opt${qrType === option.id ? ' selected' : ''}`}
-                        aria-pressed={qrType === option.id}
-                        onClick={() => {
-                          setQrType(option.id);
-                          setFieldError('');
-                          setInvalidFieldId(null);
-                        }}
-                      >
-                        <span>{option.label}</span>
-                        <small>{option.description}</small>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              ) : (
+              <h3>O que deseja compartilhar?</h3>
+              <div className="optgrid" role="group" aria-label="Tipo de conteúdo">
+                {availableTypes.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={`opt${qrType === option.id ? ' selected' : ''}`}
+                    aria-pressed={qrType === option.id}
+                    onClick={() => {
+                      setQrType(option.id);
+                      setFieldError('');
+                      setInvalidFieldId(null);
+                    }}
+                  >
+                    <span>{option.label}</span>
+                    <small>{option.description}</small>
+                  </button>
+                ))}
+              </div>
+
+              {mode === 'dynamic' && !user && (
                 <div className="dynamic-gate-box">
                   <h4>Crie sua conta gratuita para salvar, publicar e editar seu QR Code.</h4>
                   <p>
-                    Um QR Code dinâmico grava um endereço estável gerenciado no servidor para
-                    permitir alterar o destino depois de impresso. Por segurança e propriedade, a
-                    publicação exige autenticação central Satortenet — sem URLs de prévia falsas nem
-                    QR baixável antes da publicação real.
+                    Você pode preencher o rascunho agora. A URL permanente e o QR Code baixável só
+                    são emitidos pelo servidor após login na conta central Satortenet — sem links de
+                    prévia falsos.
                   </p>
-                  <p className="note" style={{ marginBottom: 14 }}>
-                    A integração com a conta central Satortenet e o resolver público{' '}
-                    <code>/q/:id</code> estão programados para as próximas etapas de entrega.
-                    Enquanto isso, você pode gerar QR Codes estáticos completos gratuitamente nesta
-                    página.
-                  </p>
-                  <div className="hstack">
-                    <button type="button" className="btn small" onClick={() => setMode('static')}>
-                      Usar QR estático agora
-                    </button>
-                    <a className="btn light small" href="/qr-code-dinamico">
-                      Entender como funciona
-                    </a>
-                  </div>
                 </div>
               )}
             </>
           )}
 
-          {mode === 'static' && step === 1 && (
+          {step === 1 && (
             <>
               <h3>Adicione o conteúdo</h3>
+
+              {mode === 'dynamic' && (
+                <>
+                  <label htmlFor="qr-name">Nome para organizar</label>
+                  <input
+                    id="qr-name"
+                    type="text"
+                    maxLength={80}
+                    value={form.name}
+                    placeholder="Ex.: Cardápio das mesas"
+                    aria-invalid={invalidFieldId === 'qr-name' ? true : undefined}
+                    onChange={(e) => updateField('name', e.target.value)}
+                  />
+                </>
+              )}
 
               {qrType === 'url' && (
                 <>
@@ -478,7 +629,7 @@ export function QrGeneratorWizard({
                 </>
               )}
 
-              {qrType === 'email' && (
+              {mode === 'static' && qrType === 'email' && (
                 <>
                   <label htmlFor="qr-email">E-mail de destino</label>
                   <input
@@ -509,7 +660,7 @@ export function QrGeneratorWizard({
                 </>
               )}
 
-              {qrType === 'wifi' && (
+              {mode === 'static' && qrType === 'wifi' && (
                 <>
                   <label htmlFor="qr-ssid">Nome da rede (SSID)</label>
                   <input
@@ -563,7 +714,7 @@ export function QrGeneratorWizard({
                 </>
               )}
 
-              {qrType === 'vcard' && (
+              {mode === 'static' && qrType === 'vcard' && (
                 <>
                   <label htmlFor="qr-fullName">Nome completo</label>
                   <input
@@ -657,14 +808,24 @@ export function QrGeneratorWizard({
               )}
 
               <div className="alert">
-                <strong>Aviso permanente:</strong> QR Codes estáticos não podem ser alterados depois
-                de impressos. Todo o processamento acontece neste navegador — nenhum dado é enviado
-                ao servidor.
+                {mode === 'dynamic' ? (
+                  <>
+                    <strong>Aviso permanente:</strong> o QR Code dinâmico depende de internet e do
+                    serviço ativo para redirecionar. Você poderá editar este destino no painel sem
+                    reimprimir.
+                  </>
+                ) : (
+                  <>
+                    <strong>Aviso permanente:</strong> QR Codes estáticos não podem ser alterados
+                    depois de impressos. Todo o processamento acontece neste navegador — nenhum dado
+                    é enviado ao servidor.
+                  </>
+                )}
               </div>
             </>
           )}
 
-          {mode === 'static' && step === 2 && (
+          {step === 2 && (
             <>
               <h3>Personalize seu QR Code</h3>
               <label id="qr-color-label">Cor dos módulos</label>
@@ -702,22 +863,44 @@ export function QrGeneratorWizard({
                 confiável. Teste o código com a câmera do celular antes de imprimir em escala.
               </div>
 
-              {builtPayload?.ok && builtPayload.densityWarning && (
+              {mode === 'dynamic' && !user && (
+                <div className="dynamic-gate-box">
+                  <h4>Crie sua conta gratuita para salvar, publicar e editar seu QR Code.</h4>
+                  <p>
+                    Ao continuar, seu rascunho atual fica salvo temporariamente neste navegador e é
+                    restaurado após o login na conta Satortenet.{' '}
+                    {!ssoConfigured &&
+                      '(Neste ambiente local, a conexão com o servidor de contas ainda não está ativa.)'}
+                  </p>
+                </div>
+              )}
+
+              {mode === 'static' && builtPayload?.ok && builtPayload.densityWarning && (
                 <div className="alert warning">
                   Este conteúdo ({builtPayload.byteLength} bytes) gera um QR Code mais denso.
-                  Imprima em tamanho maior ou prefira um link curto quando disponível.
+                  Imprima em tamanho maior ou prefira um QR dinâmico curto.
                 </div>
+              )}
+
+              {fieldError && (
+                <p className="error-msg" role="alert">
+                  {fieldError}
+                </p>
               )}
             </>
           )}
 
-          {mode === 'static' && step === 3 && (
+          {step === 3 && (
             <>
-              <h3>QR Code gerado</h3>
+              <h3>{mode === 'dynamic' ? 'QR Code dinâmico publicado' : 'QR Code gerado'}</h3>
               <p className="space">
-                Baixe a imagem em PNG para uso digital ou SVG vetorial para impressão sem perda de
-                qualidade. Teste a leitura antes de divulgar.
+                {mode === 'dynamic' && publishedLink
+                  ? 'Seu endereço permanente foi reservado no servidor. Baixe o código e edite o destino no painel sempre que precisar, sem reimprimir.'
+                  : 'Baixe a imagem em PNG para uso digital ou SVG vetorial para impressão sem perda de qualidade. Teste a leitura antes de divulgar.'}
               </p>
+              {mode === 'dynamic' && publishedLink && (
+                <div className="preview-link space">{publishedLink.canonicalUrl}</div>
+              )}
               <div className="hstack space">
                 <button
                   type="button"
@@ -735,16 +918,23 @@ export function QrGeneratorWizard({
                 >
                   Baixar SVG
                 </button>
+                {mode === 'dynamic' && (
+                  <a className="btn ghost" href="/painel">
+                    Gerenciar no painel
+                  </a>
+                )}
               </div>
-              <div className="alert warning space">
-                QR Code estático: para alterar o conteúdo no futuro será necessário gerar e imprimir
-                um novo código.
-              </div>
+              {mode === 'static' && (
+                <div className="alert warning space">
+                  QR Code estático: para alterar o conteúdo no futuro será necessário gerar e
+                  imprimir um novo código.
+                </div>
+              )}
             </>
           )}
 
           <div className="btnrow">
-            {mode === 'static' && step > 0 && step < 3 ? (
+            {step > 0 && step < 3 ? (
               <button
                 type="button"
                 className="btn light"
@@ -761,13 +951,21 @@ export function QrGeneratorWizard({
               </a>
             )}
 
-            {mode === 'static' && step < 3 && (
-              <button type="button" className="btn" onClick={handleNext}>
-                {step === 2 ? 'Gerar QR Code' : 'Continuar'}
+            {step < 3 && (
+              <button type="button" className="btn" disabled={isPublishing} onClick={handleNext}>
+                {step === 2
+                  ? mode === 'dynamic'
+                    ? user
+                      ? isPublishing
+                        ? 'Publicando…'
+                        : 'Publicar QR dinâmico'
+                      : 'Entrar e publicar'
+                    : 'Gerar QR Code'
+                  : 'Continuar'}
               </button>
             )}
 
-            {mode === 'static' && step === 3 && (
+            {step === 3 && (
               <button type="button" className="btn light" onClick={resetWizard}>
                 Criar outro
               </button>
@@ -778,20 +976,22 @@ export function QrGeneratorWizard({
         <aside className="panel right" aria-label="Prévia do QR Code">
           <div className="hstack">
             <span className="ico compact" aria-hidden="true">
-              {mode === 'dynamic' ? <Lock size={20} /> : <QrCode size={20} />}
+              {mode === 'dynamic' && !publishedLink ? <Lock size={20} /> : <QrCode size={20} />}
             </span>
             <div>
               <h3 style={{ fontSize: 18 }}>Prévia</h3>
               <span className="note">
                 {mode === 'dynamic'
-                  ? 'Dinâmico · requer conta'
+                  ? publishedLink
+                    ? 'Dinâmico · publicado'
+                    : 'Dinâmico · não publicado'
                   : 'Estático · gerado neste navegador'}
               </span>
             </div>
           </div>
 
           <div className="qrbox">
-            {mode === 'dynamic' ? (
+            {mode === 'dynamic' && !publishedLink ? (
               <div className="qr-placeholder">
                 <Lock size={28} aria-hidden="true" />
                 <span>
@@ -811,7 +1011,7 @@ export function QrGeneratorWizard({
             )}
           </div>
 
-          {mode === 'static' && (
+          {mode === 'static' ? (
             <>
               <div className="preview-link">
                 {builtPayload?.ok
@@ -827,6 +1027,12 @@ export function QrGeneratorWizard({
                 </span>
               </div>
             </>
+          ) : (
+            <div className="preview-link">
+              {publishedLink
+                ? publishedLink.canonicalUrl
+                : 'Endereço permanente emitido após publicação autenticada.'}
+            </div>
           )}
 
           <p className="note space">
