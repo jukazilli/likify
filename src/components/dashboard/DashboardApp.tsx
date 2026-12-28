@@ -527,9 +527,10 @@ export function DashboardApp() {
               <h3>Mesmo QR Code</h3>
               <div className="qrbox">
                 {editingQrSvg ? (
-                  <div
-                    style={{ width: '100%', height: '100%' }}
-                    dangerouslySetInnerHTML={{ __html: editingQrSvg }}
+                  <img
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(editingQrSvg)}`}
+                    alt="QR Code dinâmico"
+                    style={{ width: '100%', height: '100%', display: 'block' }}
                   />
                 ) : (
                   <QrCode size={28} aria-hidden="true" />

@@ -15,7 +15,7 @@ export const QR_MAX_UTF8_BYTES_ECC_M = 2331;
 /** Threshold above which modules become dense and printing requires larger size. */
 export const QR_DENSITY_WARNING_BYTES = 500;
 
-const EMAIL_SCHEMA = z.string().trim().email().max(254);
+const EMAIL_SCHEMA = z.email().max(254);
 
 export interface UrlPayloadInput {
   readonly type: 'url';

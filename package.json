@@ -24,8 +24,11 @@
     "db:status:prod": "node scripts/db-cli.mjs status --env=production",
     "db:migrate:prod": "node scripts/db-cli.mjs migrate --env=production",
     "db:verify-rls:prod": "node scripts/db-cli.mjs verify-rls --env=production",
+    "security:scan": "node scripts/security-scan.mjs",
+    "bench:staging": "node scripts/benchmark-resolver.mjs",
+    "db:verify-restore": "node scripts/verify-backup-restore.mjs",
     "cf:deploy:staging": "astro build && wrangler deploy",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm security:scan && pnpm test && pnpm build"
   },
   "dependencies": {
     "@astrojs/react": "^4.4.2",
@@ -36,7 +39,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "zod": "^3.24.2"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.6",

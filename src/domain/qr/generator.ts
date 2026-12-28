@@ -61,11 +61,16 @@ export async function generateQrSvg(
     },
   });
 
-  // Preserve the exact viewBox emitted by qrcode, add role/aria-label and crispEdges.
-  return rawSvg.replace(
-    '<svg ',
-    `<svg role="img" aria-label="${ariaLabel}" shape-rendering="crispEdges" `,
-  );
+  // Preserve the exact viewBox emitted by qrcode, add role/aria-label and crispEdges without duplicating XML attributes.
+  const extras = [
+    rawSvg.includes('xmlns=') ? '' : 'xmlns="http://www.w3.org/2000/svg"',
+    'role="img"',
+    `aria-label="${ariaLabel}"`,
+    rawSvg.includes('shape-rendering=') ? '' : 'shape-rendering="crispEdges"',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return rawSvg.replace('<svg ', `<svg ${extras} `);
 }
 
 /**

@@ -999,9 +999,10 @@ export function QrGeneratorWizard({
                 </span>
               </div>
             ) : previewSvg ? (
-              <div
-                style={{ width: '100%', height: '100%' }}
-                dangerouslySetInnerHTML={{ __html: previewSvg }}
+              <img
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewSvg)}`}
+                alt="Prévia do QR Code gerado"
+                style={{ width: '100%', height: '100%', display: 'block' }}
               />
             ) : (
               <div className="qr-placeholder">

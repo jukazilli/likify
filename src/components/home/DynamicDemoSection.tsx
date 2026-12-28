@@ -29,11 +29,13 @@ export function DynamicDemoSection({ qrSvg }: DynamicDemoSectionProps) {
   return (
     <div className="swap">
       <div>
-        <div
-          className="qr-art"
-          aria-label="QR Code ilustrativo fixo"
-          dangerouslySetInnerHTML={{ __html: qrSvg }}
-        />
+        <div className="qr-art">
+          <img
+            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`}
+            alt="QR Code ilustrativo fixo"
+            style={{ width: '100%', height: '100%', display: 'block' }}
+          />
+        </div>
         <p className="note" style={{ marginTop: 8, textAlign: 'center' }}>
           Imagem fixa
         </p>

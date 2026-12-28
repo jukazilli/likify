@@ -14,7 +14,7 @@ import {
   type ProfileTheme,
 } from './types';
 
-const EMAIL_SCHEMA = z.string().trim().email().max(254);
+const EMAIL_SCHEMA = z.email().max(254);
 
 function sanitizeSingleLine(value: unknown, maxLength: number): string {
   if (typeof value !== 'string') return '';
