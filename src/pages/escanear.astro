@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { QrScannerApp } from '../components/scanner/QrScannerApp';
+---
+
+<BaseLayout
+  title="Escanear QR Code online | Likify"
+  description="Leia QR Codes pela câmera do celular ou de uma imagem da galeria, direto no navegador e com aviso de segurança para links externos."
+  canonicalPath="/escanear"
+>
+  <main class="wrap section">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Leitor integrado</div>
+        <h1>Escanear QR Code</h1>
+        <p class="muted">
+          Escaneie cartões digitais do Likify para salvar na sua Carteira ou leia qualquer QR Code
+          com verificação prévia do endereço.
+        </p>
+      </div>
+    </div>
+
+    <QrScannerApp client:load />
+  </main>
+</BaseLayout>

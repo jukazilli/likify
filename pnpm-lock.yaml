@@ -14,9 +14,9 @@ importers:
       astro:
         specifier: ^5.16.6
         version: 5.18.2(@types/node@24.19.5)(rollup@4.71.1)(supports-color@10.2.2)(typescript@5.9.3)(yaml@2.9.1)
-      jose:
-        specifier: ^6.3.1
-        version: 6.3.1
+      jsqr:
+        specifier: ^1.4.0
+        version: 1.4.0
       libphonenumber-js:
         specifier: ^1.11.19
         version: 1.13.19
@@ -81,9 +81,6 @@ importers:
       globals:
         specifier: ^16.5.0
         version: 16.5.0
-      jsqr:
-        specifier: ^1.4.0
-        version: 1.4.0
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
@@ -2263,9 +2260,6 @@ packages:
 
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
-
-  jose@6.3.1:
-    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -5572,8 +5566,6 @@ snapshots:
       is-inside-container: 1.0.0
 
   isexe@2.0.0: {}
-
-  jose@6.3.1: {}
 
   js-tokens@4.0.0: {}
 

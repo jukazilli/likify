@@ -1,8 +1,8 @@
-# ADR-004 — Links Curtos (8 chars Base62), Biblioteca Gratuita de Capas, Cartão 3D, PWA e Google Wallet (`jose`)
+# ADR-004 — Links Curtos (8 chars Base62), Biblioteca Gratuita de Capas, Cartão 3D, PWA e Carteira Likify
 
-- **Data:** 2026-12-28
-- **Status:** Implementado na evolução v1.1 do Likify
-- **Decisões do titular:** Base62 8 chars (retrocompatível com 22 chars), galeria curada embutida R\$ 0, Carteira PWA iOS+Android + Cartão 3D com mini QR + prontidão real Google Wallet via `jose`; Apple Wallet adiado.
+- **Data:** 2026-12-28 (atualizado em 2026-12-29)
+- **Status:** Implementado nas evoluções v1.1 / v1.2 do Likify
+- **Decisões do titular:** Base62 8 chars (retrocompatível com 22 chars), galeria curada embutida R\$ 0, foco exclusivo na **Carteira integrada do Likify** (`/carteira` em PWA Android + iOS), Cartão 3D com mini QR, leitor `/escanear` e menu mobile inferior (`Início`, `Carteira`, `Escanear`, `Perfil`).
 
 ## 1. Links Curtos (`public_id` de 8 caracteres Base62)
 - Novos IDs gerados por `generateShortBase62Id(8)` usando alfabeto `0-9A-Za-z` com *rejection sampling* (sem *modulo bias*), oferecendo `62^8 ≈ 2,18 × 10^14` combinações (`~47,6 bits`).
@@ -25,6 +25,6 @@
 - **Android / Desktop Chrome/Edge:** botão nativo 1-clique via `beforeinstallprompt`.
 - **Apple iOS / Safari:** não existe `beforeinstallprompt` no Safari; a rota `/instalar` oferece guia ilustrado em 3 passos (`Safari → Compartilhar → Adicionar à Tela de Início`).
 
-## 5. Google Wallet (pronto via `jose`) vs Apple Wallet (adiado)
-- **Google Wallet (`Generic Pass`):** gratuito (sem anuidade). Implementado em `worker/googleWallet.ts` usando **`jose`** (MIT, Web Crypto nativo no Cloudflare Workers, RS256 JWT com `barcode.type = 'QR_CODE'`). O endpoint `GET /api/v1/wallet/google/:publicId` retorna `501 configured: false` honestamente enquanto os secrets (`GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_WALLET_CLIENT_EMAIL`, `GOOGLE_WALLET_PRIVATE_KEY`) não estiverem configurados; assim que definidos, passa a emitir URLs assinadas reais `https://pay.google.com/gp/v/save/<jwt>`.
-- **Apple Wallet (`.pkpass`):** exige conta Apple Developer paga (**US\$ 99/ano**) + certificado *Pass Type ID* (`.p12`). Adiado conscientemente; a Carteira PWA (`/carteira`) atende iOS gratuitamente hoje.
+## 5. Estratégia de Carteira (foco exclusivo na Carteira Likify)
+- **Decisão atual (v1.2):** manter exclusivamente a **Carteira integrada do Likify (`/carteira`)**, gratuita em Android e iOS via PWA, permitindo salvar e compartilhar cartões 3D com QR Code offline em 1 toque.
+- **Carteiras externas (futuro):** integrações com Google Wallet e Apple Wallet (`.pkpass`, que exige assinatura anual Apple Developer de US\$ 99/ano) foram adiadas para um ciclo futuro; todo código inativo e referências públicas foram removidos para manter o app simples, enxuto e honesto com o usuário.

@@ -175,4 +175,49 @@ test.describe('Likify Fatia 7 — Homologação, R05 Fidelity, Keyboard, Zoom 20
     await page.getByRole('button', { name: /Mostrar QR \(virar 3D\)/i }).click();
     await expect(page.locator('#live-preview-shell')).toContainText('Ver frente');
   });
+
+  test('renders mobile Bento Grid, 4-item Bottom Nav (Início/Carteira/Escanear/Perfil), /escanear, /configuracoes and no external wallet claims', async ({
+    page,
+  }) => {
+    // No Google Wallet / Apple Wallet claims in public UI
+    for (const route of ['/', '/carteira', '/instalar']) {
+      await page.goto(route);
+      await expect(page.locator('body')).not.toContainText(/google\s+wallet|apple\s+wallet/i);
+    }
+
+    // Mobile viewport: Bento Grid + Bottom Bar order
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('.mobile-bento')).toBeVisible();
+    const navTexts = await page.locator('.bottom-nav .bottom-nav-item').allInnerTexts();
+    expect(navTexts.map((t) => t.trim())).toEqual(['Início', 'Carteira', 'Escanear', 'Perfil']);
+
+    const homeOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(homeOverflow).toBeLessThanOrEqual(1);
+
+    // Scanner page
+    await page.goto('/escanear');
+    await expect(page.getByRole('button', { name: 'Abrir câmera' })).toBeVisible();
+    await expect(page.getByText('Ler QR de uma imagem')).toBeVisible();
+    const scanOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(scanOverflow).toBeLessThanOrEqual(1);
+
+    // Perfil -> Configurações (Sair stays in Perfil, NOT in Configurações)
+    await page.goto('/painel');
+    await expect(page.getByRole('link', { name: /Configurações/i })).toBeVisible();
+    await page.getByRole('link', { name: /Configurações/i }).click();
+    await expect(page).toHaveURL(/\/configuracoes/);
+    await expect(page.getByText('Política de privacidade')).toBeVisible();
+    await expect(page.getByText('Termos de uso')).toBeVisible();
+    await expect(page.getByText('Instalar aplicativo')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Sair$/i })).toHaveCount(0);
+    const cfgOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(cfgOverflow).toBeLessThanOrEqual(1);
+  });
 });

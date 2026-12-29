@@ -226,16 +226,8 @@ describe('Profiles, vCard, Media R2, Dynamic QR -> Card, and Moderation API', ()
     expect(cardHtml).toContain('data-save-wallet');
     expect(cardHtml).toContain('/assets/card-viewer.js');
     expect(cardHtml).toContain('data:image/svg+xml;charset=utf-8,');
+    expect(cardHtml).not.toMatch(/google\s+wallet|apple\s+wallet/i);
     expect(profile.publicId).toMatch(/^[A-Za-z0-9]{8}$/);
-
-    // Google Wallet endpoint reports honest 501 when secrets are absent
-    const gwRes = await worker.fetch(
-      new Request(`${ORIGIN}/api/v1/wallet/google/${profile.publicId}`),
-      env,
-    );
-    expect(gwRes.status).toBe(501);
-    const gwJson = (await gwRes.json()) as { configured: boolean };
-    expect(gwJson.configured).toBe(false);
 
     const vcfRes = await worker.fetch(new Request(`${ORIGIN}/c/${profile.publicId}.vcf`), env);
     expect(vcfRes.status).toBe(200);

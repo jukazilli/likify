@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CreditCard, FileText, QrCode } from 'lucide-react';
+import { ChevronRight, CreditCard, FileText, LogOut, QrCode, Settings } from 'lucide-react';
 import {
   LIKIFY_QUOTAS,
   summarizeDestination,
@@ -351,6 +351,18 @@ export function DashboardApp() {
               Usar QR estático sem conta
             </a>
           </div>
+          <div style={{ marginTop: 22, textAlign: 'left' }}>
+            <a className="settings-row profile-settings-link" href="/configuracoes">
+              <span className="settings-ico" aria-hidden="true">
+                <Settings size={18} />
+              </span>
+              <span className="settings-copy">
+                <strong>Configurações</strong>
+                <small>Conta, privacidade, termos e instalação</small>
+              </span>
+              <ChevronRight size={18} className="settings-chevron" aria-hidden="true" />
+            </a>
+          </div>
         </section>
         {confirmDeleteProfile && (
           <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="del-prof-title">
@@ -604,14 +616,19 @@ export function DashboardApp() {
         <div className="page-head">
           <div className="hstack" style={{ justifyContent: 'space-between', width: '100%' }}>
             <div>
-              <h1>Meus recursos</h1>
+              <h1>Perfil e recursos</h1>
               <p>Conta: {user.email}</p>
             </div>
             <div className="hstack">
               <a className="btn" href="/gerador-qr-code?modo=dinamico">
                 Criar QR dinâmico
               </a>
+              <a className="btn light small" href="/configuracoes">
+                <Settings size={15} aria-hidden="true" />
+                Configurações
+              </a>
               <button type="button" className="btn light small" onClick={handleLogout}>
+                <LogOut size={15} aria-hidden="true" />
                 Sair
               </button>
             </div>

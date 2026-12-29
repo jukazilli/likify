@@ -1,6 +1,8 @@
-const CACHE_NAME = 'likify-shell-v1';
+const CACHE_NAME = 'likify-shell-v2';
 const SHELL_ASSETS = [
   '/carteira',
+  '/escanear',
+  '/configuracoes',
   '/instalar',
   '/manifest.webmanifest',
   '/assets/icon-192.png',
@@ -69,6 +71,10 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname === '/carteira' ||
     url.pathname === '/carteira/' ||
+    url.pathname === '/escanear' ||
+    url.pathname === '/escanear/' ||
+    url.pathname === '/configuracoes' ||
+    url.pathname === '/configuracoes/' ||
     url.pathname === '/instalar' ||
     url.pathname === '/instalar/' ||
     url.pathname === '/manifest.webmanifest'

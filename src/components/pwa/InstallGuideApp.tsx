@@ -121,14 +121,11 @@ export function InstallGuideApp() {
       </div>
 
       <section className="panel" style={{ marginTop: 18 }}>
-        <h2 style={{ fontSize: 18 }}>Sobre Google Wallet e Apple Wallet</h2>
+        <h2 style={{ fontSize: 18 }}>Carteira integrada do Likify</h2>
         <p className="muted" style={{ marginTop: 6 }}>
-          A <strong>Carteira PWA do Likify</strong> já funciona gratuitamente no Android e no iPhone
-          com acesso offline ao seu cartão 3D e QR Code. A integração nativa com{' '}
-          <strong>Google Wallet</strong> (gratuita) já está implementada no servidor via JWT RS256 e
-          é ativada assim que o identificador oficial do Google Wallet Console for vinculado; a
-          integração com <strong>Apple Wallet (.pkpass)</strong> depende de assinatura paga Apple
-          Developer (US$ 99/ano) e está planejada para uma etapa futura.
+          Todos os seus cartões 3D e contatos salvos ficam reunidos na{' '}
+          <strong>Carteira do próprio aplicativo Likify</strong> (/carteira), com acesso rápido em 1
+          toque e exibição de QR Code mesmo offline — tanto no Android quanto no iPhone.
         </p>
         <p className="note" style={{ marginTop: 8 }}>
           Por segurança, o aplicativo em modo offline armazena apenas o shell visual e os cartões da

@@ -9,10 +9,6 @@ import {
 import { generateQrSvg, validateExternalUrl } from '../src/domain/qr';
 import type { ProfilesStore } from './profilesStore';
 
-export interface PublicProfileOptions {
-  readonly googleWalletEnabled?: boolean;
-}
-
 const PROFILE_HEADERS: Readonly<Record<string, string>> = {
   'Cache-Control': 'no-store, no-cache, must-revalidate',
   Pragma: 'no-cache',
@@ -91,7 +87,6 @@ export async function handlePublicProfile(
   kind: ProfileKind,
   rawId: string,
   store: ProfilesStore,
-  options: PublicProfileOptions = {},
 ): Promise<Response> {
   const method = request.method.toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
@@ -175,11 +170,6 @@ export async function handlePublicProfile(
     buttons.push(
       `<button type="button" class="btn sec" data-save-wallet data-public-id="${esc(publicId)}" data-name="${esc(profile.name)}" data-job="${esc(profile.job)}" data-company="${esc(profile.company)}" data-phone="${esc(profile.phone)}" data-email="${esc(profile.email)}" data-theme="${esc(profile.theme)}" data-layout="${esc(profile.layout)}" data-cover-preset="${esc(profile.coverPreset ?? '')}" data-url="${esc(canonicalUrl)}">Salvar na minha carteira</button>`,
     );
-    if (options.googleWalletEnabled) {
-      buttons.push(
-        `<a class="btn sec" href="/api/v1/wallet/google/${esc(publicId)}">Adicionar à Google Wallet</a>`,
-      );
-    }
     if (profile.email) {
       buttons.push(`<a class="btn sec" href="mailto:${esc(profile.email)}">E-mail</a>`);
     }

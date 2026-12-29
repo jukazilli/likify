@@ -9,6 +9,7 @@ export interface Props {
   ogImage?: string;
   ogImageAlt?: string;
   ogType?: 'website' | 'article';
+  robots?: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
@@ -19,6 +20,7 @@ const {
   ogImage = '/assets/social.webp',
   ogImageAlt = 'Identidade violeta Likify e cartão com QR Code.',
   ogType = 'website',
+  robots,
   jsonLd,
 } = Astro.props;
 
@@ -26,7 +28,8 @@ const siteUrl = (Astro.site?.toString() || 'https://likify.satortenet.com').repl
 const normalizedPath = canonicalPath === '/' ? '/' : canonicalPath.replace(/\/+$/, '');
 const canonicalUrl = `${siteUrl}${normalizedPath}`;
 const absoluteOgImage = ogImage.startsWith('http') ? ogImage : `${siteUrl}${ogImage}`;
-const robotsPolicy = import.meta.env.PUBLIC_ROBOTS_POLICY || 'index,follow,max-image-preview:large';
+const robotsPolicy =
+  robots || import.meta.env.PUBLIC_ROBOTS_POLICY || 'index,follow,max-image-preview:large';
 const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 
 const navItems = [
@@ -34,8 +37,19 @@ const navItems = [
   { href: '/cartao-de-visita-digital', label: 'Cartões digitais' },
   { href: '/link-na-bio', label: 'Link na bio' },
   { href: '/carteira', label: 'Carteira' },
+  { href: '/escanear', label: 'Escanear' },
   { href: '/blog', label: 'Blog' },
 ];
+
+const isHomeActive = currentPath === '/';
+const isWalletActive = currentPath === '/carteira' || currentPath.startsWith('/carteira/');
+const isScanActive = currentPath === '/escanear' || currentPath.startsWith('/escanear/');
+const isProfileActive =
+  currentPath === '/painel' ||
+  currentPath.startsWith('/painel/') ||
+  currentPath === '/configuracoes' ||
+  currentPath.startsWith('/configuracoes/') ||
+  currentPath === '/entrar';
 ---
 
 <!doctype html>
@@ -152,6 +166,7 @@ const navItems = [
         </a>
         <p class="muted">Conecte pessoas ao seu negócio.</p>
         <div class="foot-links">
+          <a href="/escanear">Escanear</a>
           <a href="/carteira">Carteira</a>
           <a href="/instalar">Instalar app</a>
           <a href="/blog">Blog</a>
@@ -164,6 +179,91 @@ const navItems = [
         </div>
       </div>
     </footer>
+
+    <nav class="bottom-nav" aria-label="Navegação do aplicativo">
+      <a href="/" class="bottom-nav-item" aria-current={isHomeActive ? 'page' : undefined}>
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 10.5 12 3l9 7.5"></path>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+        </svg>
+        <span>Início</span>
+      </a>
+      <a
+        href="/carteira"
+        class="bottom-nav-item"
+        aria-current={isWalletActive ? 'page' : undefined}
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+          ></path>
+          <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
+        </svg>
+        <span>Carteira</span>
+      </a>
+      <a
+        href="/escanear"
+        class="bottom-nav-item bottom-nav-scan"
+        aria-current={isScanActive ? 'page' : undefined}
+      >
+        <span class="bottom-nav-scan-pill" aria-hidden="true">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+            <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+            <path d="M7 12h10"></path>
+          </svg>
+        </span>
+        <span>Escanear</span>
+      </a>
+      <a href="/painel" class="bottom-nav-item" aria-current={isProfileActive ? 'page' : undefined}>
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="8" r="4"></circle>
+          <path d="M5 20a7 7 0 0 1 14 0"></path>
+        </svg>
+        <span>Perfil</span>
+      </a>
+    </nav>
 
     <script is:inline>
       (function () {
