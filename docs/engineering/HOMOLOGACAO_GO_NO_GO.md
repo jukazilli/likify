@@ -1,20 +1,32 @@
-# Fatia 7 — Homologação e Relatório GO / NO-GO
+# Fatia 7 — Homologação e Relatório GO / NO-GO (Publicado em Produção)
 
 - **Data:** 2026-12-28
-- **Repositório:** `jukazilli/likify` (branch `feat/fatia-6-7-resiliencia-homologacao`)
-- **Core integrado:** `jukazilli/7venbox` (branch `feat/register-likify-product`, commit `519b1ea`; `satortenet-account` já publicado em produção para SSO de staging — Version ID `e028e112-baef-4fb1-897d-b8dfbe790304`)
+- **Repositório:** `jukazilli/likify` (branch `main`, publicado após autorização explícita do titular)
+- **Core integrado:** `jukazilli/7venbox` (branch `feat/register-likify-product`)
 - **Staging live:** `https://likify-staging.smkahrun01.workers.dev` (`PUBLIC_ROBOTS_POLICY=noindex,nofollow`)
-- **Produção alvo:** `likify.satortenet.com` (**NÃO publicado** — aguarda autorização explícita)
+- **Produção live:** **`https://likify.satortenet.com`** (`PUBLIC_ROBOTS_POLICY=index,follow,max-image-preview:large`, zero AdSense)
 
 ---
 
-## 1. Decisão Executiva GO / NO-GO
+## 1. Decisão Executiva GO / NO-GO e Registro de Deploy
 
-| Escopo | Decisão | Justificativa |
+| Escopo | Decisão | Status / Version ID |
 |---|---|---|
-| **Staging / Beta Privado** (`likify-staging.smkahrun01.workers.dev`) | **GO** | Todos os testes unitários, E2E, acessibilidade, `security:scan` (`5/5`), RLS (`10/10`), backup/restore (`9/9`), benchmark live e handshake SSO real passaram. |
-| **Produção** (`likify.satortenet.com`) | **GO CONDICIONADO** | Tecnicamente pronto; requer (1) aprovação explícita do titular, (2) validações manuais da §4 abaixo e (3) merge do PR `7venbox/feat/register-likify-product` na `main`. |
-| **Listagem pública no Hub (`satortenet.com`) e Google AdSense** | **NO-GO nesta etapa** | Manter `showInHub: false`, `showInAccount: false` e zero scripts de anúncio até estabilização pós-lançamento e autorização separada do titular. |
+| **Staging / Beta Privado** (`likify-staging.smkahrun01.workers.dev`) | **GO** | LIVE — Version ID `e4c60038-6c9c-49d1-a2ab-dcb8737244af` |
+| **Produção** (`likify.satortenet.com`) | **GO (Autorizado e Publicado)** | LIVE — Version ID **`58437617-42b1-451b-9026-a3ce07daf59b`** |
+| **Propagação Ecossistema Satortenet** (`7venbox`) | **GO (Autorizado e Publicado)** | `satortenet-hub` `79f6ee27-0226-4d36-ab2c-5bbe478e4730` · `satortenet-account` `708194af-ebf6-4dce-afd2-796c2e47948f` · `satortenet-painel` `dc972b29-ca80-422a-b81a-9971456a5b69` · `satortenet-mcp-editorial` `a48a09a8-8a1d-4bad-9998-b10559d91397` |
+| **Google AdSense no Likify** | **NO-GO nesta etapa** | Mantido desligado (zero scripts `adsbygoogle`/`googlesyndication`) até autorização separada |
+
+### Smoke Tests Live de Produção (2026-12-28)
+- `GET https://likify.satortenet.com/api/v1/health` → `200 OK` (`ok: true`, `product: "likify"`, `slice: "v1.0"`, `env: "production"`, `db: "connected"`, `likifyAppRole: true`, `ssoBound: true`, `mediaBound: true`).
+- `GET https://likify.satortenet.com/` → `200 OK`, canonical `https://likify.satortenet.com/`, `index,follow,max-image-preview:large`, zero AdSense.
+- `GET https://likify.satortenet.com/robots.txt` → `200 OK` (`Allow: /`, `Disallow: /api/`, `/painel`, `/q/`, `Sitemap: https://likify.satortenet.com/sitemap.xml`).
+- `GET https://likify.satortenet.com/sitemap.xml` e `/blog/feed.xml` → `200 OK`.
+- `GET https://likify.satortenet.com/api/v1/auth/sso/login?returnTo=/painel` → `302 Found` para `account.satortenet.com/entrar?client_id=likify...` com cookie `__Host-satortenet_likify_oidc`.
+- `GET https://likify.satortenet.com/q/ZZZZZZZZZZZZZZZZZZZZZZ` e `/c/ZZZZZZZZZZZZZZZZZZZZZZ` → `404` (`no-store`, `noindex, nofollow`).
+- `GET https://likify.satortenet.com/painel/` e `/entrar/` → `200 OK` (`private, no-store`, `noindex, nofollow`).
+- `POST https://account.satortenet.com/api/v1/sso/authorize` (`clientId: "likify"`, callback de produção) → `401` (cliente e callback aceitos; requer sessão).
+- `https://satortenet.com/` (`200`, 5 produtos ativos + card **Blog do Likify**), `/sobre/` (`200`), `/contato/` (`200`), `account.satortenet.com/` (`200`), `painel.satortenet.com/` (`200`), `mcp.satortenet.com/.well-known/oauth-authorization-server` (`200`).
 
 ---
 
