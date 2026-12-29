@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isUuid, LIKIFY_QUOTAS } from '../links';
 import { buildWhatsAppLink, validateExternalUrl } from '../qr';
+import { isValidCoverPreset } from './coverGallery';
 import {
   CUSTOM_FIELD_TYPES,
   PROFILE_LAYOUTS,
@@ -238,6 +239,14 @@ export function validateProfileData(kind: ProfileKind, rawInput: unknown): Valid
     return { ok: false, error: 'Referência de capa inválida.', field: 'coverAssetId' };
   }
 
+  const rawCoverPreset =
+    typeof obj.coverPreset === 'string' && obj.coverPreset.trim() !== ''
+      ? obj.coverPreset.trim()
+      : null;
+  if (rawCoverPreset !== null && !isValidCoverPreset(rawCoverPreset)) {
+    return { ok: false, error: 'Modelo de capa inválido.', field: 'coverPreset' };
+  }
+
   return {
     ok: true,
     data: {
@@ -252,6 +261,7 @@ export function validateProfileData(kind: ProfileKind, rawInput: unknown): Valid
       layout: normalizeLayout(obj.layout),
       photoAssetId: rawPhotoId,
       coverAssetId: rawCoverId,
+      coverPreset: rawCoverPreset,
       links,
       fields,
     },

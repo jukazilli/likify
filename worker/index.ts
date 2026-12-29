@@ -5,7 +5,14 @@ import {
   handleSsoLogin,
   type AuthEnv,
 } from './auth';
+import { isValidPublicId } from '../src/domain/links';
+import { buildProfileCanonicalUrl } from '../src/domain/profiles';
 import { checkDbHealth, type DbEnv } from './db';
+import {
+  isGoogleWalletConfigured,
+  signGoogleWalletSaveUrl,
+  type GoogleWalletEnv,
+} from './googleWallet';
 import { handleLinksApi } from './linksApi';
 import { PgLinksStore, type LinksStore } from './linksStore';
 import { handleMediaServe, handleMediaUpload, type R2BucketLike } from './mediaApi';
@@ -19,7 +26,7 @@ export interface AssetsBinding {
   fetch(input: Request | URL | RequestInfo | string): Promise<Response>;
 }
 
-export interface LikifyEnv extends AuthEnv, DbEnv {
+export interface LikifyEnv extends AuthEnv, DbEnv, GoogleWalletEnv {
   readonly ASSETS: AssetsBinding;
   readonly MEDIA_BUCKET?: R2BucketLike;
   readonly PRODUCT_ID?: string;
@@ -98,13 +105,65 @@ export default {
     // Public digital card (/c/:publicId and /c/:publicId.vcf)
     if (pathname.startsWith('/c/')) {
       const rawId = pathname.slice('/c/'.length).replace(/\/+$/, '');
-      return handlePublicProfile(request, 'card', rawId, profilesStore);
+      return handlePublicProfile(request, 'card', rawId, profilesStore, {
+        googleWalletEnabled: isGoogleWalletConfigured(env),
+      });
     }
 
     // Public bio links page (/p/:publicId)
     if (pathname.startsWith('/p/')) {
       const rawId = pathname.slice('/p/'.length).replace(/\/+$/, '');
       return handlePublicProfile(request, 'bio', rawId, profilesStore);
+    }
+
+    // Google Wallet Generic Pass JWT generator (real RS256 via jose)
+    if (pathname.startsWith('/api/v1/wallet/google/') && method === 'GET') {
+      const rawId = pathname.slice('/api/v1/wallet/google/'.length).replace(/\/+$/, '');
+      if (!isGoogleWalletConfigured(env)) {
+        return jsonResponse(
+          {
+            ok: false,
+            configured: false,
+            error:
+              'Integração com Google Wallet ainda não configurada neste ambiente. Use a Carteira PWA em /carteira.',
+          },
+          501,
+        );
+      }
+      if (!isValidPublicId(rawId)) {
+        return jsonResponse({ ok: false, error: 'Identificador de cartão inválido.' }, 404);
+      }
+      const resolved = await profilesStore.resolvePublicProfile('card', rawId);
+      if (!resolved.ok || resolved.data.status !== 'active' || !resolved.data.data) {
+        return jsonResponse({ ok: false, error: 'Cartão não encontrado ou indisponível.' }, 404);
+      }
+      try {
+        const canonicalUrl = buildProfileCanonicalUrl(url.origin, 'card', rawId);
+        const saveUrl = await signGoogleWalletSaveUrl(
+          {
+            publicId: rawId,
+            canonicalUrl,
+            origin: url.origin,
+            profile: resolved.data.data,
+          },
+          env,
+        );
+        if (url.searchParams.get('format') === 'json') {
+          return jsonResponse({ ok: true, configured: true, saveUrl }, 200);
+        }
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: saveUrl,
+            ...PRIVATE_NOINDEX_HEADERS,
+          },
+        });
+      } catch {
+        return jsonResponse(
+          { ok: false, error: 'Não foi possível gerar o passe do Google Wallet agora.' },
+          503,
+        );
+      }
     }
 
     // Controlled media serving from private R2 bucket

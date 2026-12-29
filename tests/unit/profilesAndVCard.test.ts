@@ -73,6 +73,7 @@ describe('Profiles domain & vCard 3.0', () => {
       layout: 'classic',
       photoAssetId: null,
       coverAssetId: null,
+      coverPreset: null,
       links: [],
       fields: [{ label: 'Horário', type: 'text', value: '9h às 18h' }],
     });

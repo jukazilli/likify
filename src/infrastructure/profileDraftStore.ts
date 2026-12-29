@@ -58,9 +58,10 @@ export function loadProfileDraft(kind: ProfileKind): ProfileData | null {
       email: typeof d.email === 'string' ? d.email.slice(0, 254) : '',
       site: typeof d.site === 'string' ? d.site.slice(0, 2048) : '',
       theme: d.theme === 'dark' || d.theme === 'mint' || d.theme === 'violet' ? d.theme : 'light',
-      layout: d.layout === 'minimal' ? 'minimal' : 'classic',
+      layout: d.layout === 'minimal' || d.layout === 'card3d' ? d.layout : 'classic',
       photoAssetId: null,
       coverAssetId: null,
+      coverPreset: typeof d.coverPreset === 'string' ? d.coverPreset : null,
       links: Array.isArray(d.links) ? (d.links.slice(0, 20) as ProfileLinkItem[]) : [],
       fields: Array.isArray(d.fields) ? (d.fields.slice(0, 15) as ProfileCustomField[]) : [],
     };

@@ -17,6 +17,13 @@ export {
   type ProfileView,
 } from './types';
 export {
+  COVER_PRESETS,
+  getCoverPreset,
+  isValidCoverPreset,
+  type CoverPreset,
+  type CoverPresetCategory,
+} from './coverGallery';
+export {
   buildCustomFieldHref,
   buildMediaUrl,
   buildProfileCanonicalUrl,

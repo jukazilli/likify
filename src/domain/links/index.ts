@@ -13,6 +13,8 @@ export {
   buildCanonicalShortUrl,
   canTransitionLinkStatus,
   encodePublicIdFromBytes,
+  encodeShortBase62FromBytes,
+  generateShortBase62Id,
   isBotOrPrefetch,
   isUuid,
   isValidPublicId,

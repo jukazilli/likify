@@ -33,6 +33,7 @@ const navItems = [
   { href: '/gerador-qr-code', label: 'QR Codes' },
   { href: '/cartao-de-visita-digital', label: 'Cartões digitais' },
   { href: '/link-na-bio', label: 'Link na bio' },
+  { href: '/carteira', label: 'Carteira' },
   { href: '/blog', label: 'Blog' },
 ];
 ---
@@ -46,6 +47,10 @@ const navItems = [
     <meta name="description" content={description} />
     <meta name="theme-color" content="#4f46e5" />
     <meta name="application-name" content="Likify" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Likify" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="pt_BR" />
@@ -147,6 +152,8 @@ const navItems = [
         </a>
         <p class="muted">Conecte pessoas ao seu negócio.</p>
         <div class="foot-links">
+          <a href="/carteira">Carteira</a>
+          <a href="/instalar">Instalar app</a>
           <a href="/blog">Blog</a>
           <a href="/gerador-link-whatsapp">WhatsApp</a>
           <a href="/sobre">Sobre</a>
@@ -172,6 +179,11 @@ const navItems = [
           );
         });
       })();
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+      }
     </script>
   </body>
 </html>

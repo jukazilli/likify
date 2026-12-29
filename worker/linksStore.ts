@@ -1,7 +1,7 @@
 import {
   buildCanonicalShortUrl,
   canTransitionLinkStatus,
-  encodePublicIdFromBytes,
+  generateShortBase62Id,
   LIKIFY_QUOTAS,
   normalizeQrColor,
   validateDynamicDestination,
@@ -90,9 +90,7 @@ export interface LinksStore {
 }
 
 function generatePublicId(): string {
-  const bytes = new Uint8Array(16); // 128 bits -> 22 base64url chars
-  crypto.getRandomValues(bytes);
-  return encodePublicIdFromBytes(bytes);
+  return generateShortBase62Id(8);
 }
 
 function serializeDestination(dest: DynamicDestination): Record<string, unknown> {

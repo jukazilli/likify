@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import {
   buildCanonicalShortUrl,
   canTransitionLinkStatus,
-  encodePublicIdFromBytes,
+  generateShortBase62Id,
   LIKIFY_QUOTAS,
   validateDynamicDestination,
   type DynamicDestination,
@@ -191,7 +191,7 @@ export class InMemoryLinksStore implements LinksStore {
     }
 
     const linkId = crypto.randomUUID();
-    const publicId = encodePublicIdFromBytes(new Uint8Array(crypto.randomBytes(16)));
+    const publicId = generateShortBase62Id(8);
     const revId = crypto.randomUUID();
     const now = new Date().toISOString();
 

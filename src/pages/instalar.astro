@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { InstallGuideApp } from '../components/pwa/InstallGuideApp';
+---
+
+<BaseLayout
+  title="Instalar o Likify no Android e iPhone | PWA"
+  description="Adicione o Likify à tela inicial do Android ou iPhone em segundos para abrir seu cartão digital 3D e mostrar seu QR Code offline."
+  canonicalPath="/instalar"
+>
+  <main class="wrap section">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Aplicativo leve (PWA)</div>
+        <h1>Instale o Likify no seu celular</h1>
+        <p class="muted">
+          Tenha seu cartão 3D e QR Code a 1 toque de distância — sem passar por loja de aplicativos
+          e quase sem ocupar memória.
+        </p>
+      </div>
+    </div>
+
+    <InstallGuideApp client:load />
+  </main>
+</BaseLayout>

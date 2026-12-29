@@ -1,0 +1,27 @@
+{
+  "name": "Likify — QR Codes e Cartões Digitais",
+  "short_name": "Likify",
+  "description": "Gere QR Codes estáticos e dinâmicos, salve seu cartão 3D com QR Code e acesse sua carteira offline.",
+  "start_url": "/carteira",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8f8fc",
+  "theme_color": "#4f46e5",
+  "lang": "pt-BR",
+  "categories": ["business", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

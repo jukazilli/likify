@@ -157,7 +157,7 @@ test.describe('Likify Fatia 1 — E2E & Accessibility', () => {
     await page.getByRole('button', { name: 'Adicionar link' }).click();
     await page.getByLabel('Título').fill('Instagram');
     await page.getByLabel('URL').fill('https://instagram.com/marina');
-    await page.getByRole('button', { name: 'Menta' }).click();
+    await page.getByRole('button', { name: 'Menta', exact: true }).click();
 
     const preview = page.locator('#live-preview-shell');
     await expect(preview).toContainText('Marina Costa');

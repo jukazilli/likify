@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { encodePublicIdFromBytes, LIKIFY_QUOTAS } from '../../src/domain/links';
+import { generateShortBase62Id, LIKIFY_QUOTAS } from '../../src/domain/links';
 import {
   buildProfileCanonicalUrl,
   type ProfileData,
@@ -143,7 +143,7 @@ export class InMemoryProfilesStore implements ProfilesStore {
       }
     }
     const id = crypto.randomUUID();
-    const publicId = encodePublicIdFromBytes(new Uint8Array(crypto.randomBytes(16)));
+    const publicId = generateShortBase62Id(8);
     const revId = crypto.randomUUID();
     const now = new Date().toISOString();
     const stored: StoredProfile = {

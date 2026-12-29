@@ -6,12 +6,16 @@ import {
   FileImage,
   Link2,
   MessageCircle,
+  QrCode,
+  RotateCw,
   Trash2,
 } from 'lucide-react';
 import { LIKIFY_QUOTAS, type AuthUser } from '../../domain/links';
 import { MEDIA_LIMITS, type MediaKind } from '../../domain/media';
 import {
   buildCustomFieldHref,
+  COVER_PRESETS,
+  getCoverPreset,
   validateProfileData,
   type CustomFieldType,
   type ProfileData,
@@ -20,6 +24,7 @@ import {
   type ProfileTheme,
   type ProfileView,
 } from '../../domain/profiles';
+import { generateQrSvg } from '../../domain/qr';
 import {
   createProfile,
   fetchAuthMe,
@@ -46,6 +51,7 @@ const EMPTY_PROFILE: ProfileData = {
   layout: 'classic',
   photoAssetId: null,
   coverAssetId: null,
+  coverPreset: null,
   links: [],
   fields: [],
 };
@@ -61,7 +67,12 @@ const THEMES: readonly {
   { id: 'violet', label: 'Violeta', swatch: '#dedbff' },
 ];
 
-const LAYOUTS: readonly { readonly id: ProfileLayout; readonly label: string }[] = [
+const CARD_LAYOUTS: readonly { readonly id: ProfileLayout; readonly label: string }[] = [
+  { id: 'classic', label: 'Com capa' },
+  { id: 'card3d', label: 'Cartão 3D (com QR)' },
+  { id: 'minimal', label: 'Minimalista' },
+];
+const BIO_LAYOUTS: readonly { readonly id: ProfileLayout; readonly label: string }[] = [
   { id: 'classic', label: 'Com capa' },
   { id: 'minimal', label: 'Minimalista' },
 ];
@@ -131,6 +142,8 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
   const [uploadingKind, setUploadingKind] = useState<MediaKind | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string>('');
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string>('');
+  const [previewFlipped, setPreviewFlipped] = useState(false);
+  const [previewQrSvg, setPreviewQrSvg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastIdRef = useRef(0);
@@ -170,6 +183,24 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
     };
   }, [kind]);
 
+  useEffect(() => {
+    let active = true;
+    const qrTarget =
+      existing?.canonicalUrl || 'https://likify.satortenet.com/cartao-de-visita-digital';
+    if (!isCard)
+      return () => {
+        active = false;
+      };
+    generateQrSvg(qrTarget, { color: '#141b2d', ecLevel: 'M', ariaLabel: 'Prévia do QR Code' })
+      .then((svg) => {
+        if (active) setPreviewQrSvg(svg);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [existing?.canonicalUrl, isCard]);
+
   const updateField = <K extends keyof ProfileData>(key: K, value: ProfileData[K]) => {
     setProfile((prev) => ({ ...prev, [key]: value }));
     if (errorMsg) setErrorMsg('');
@@ -206,7 +237,11 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
         updateField('photoAssetId', uploaded.data.asset.id);
         setPhotoPreviewUrl(uploaded.data.asset.url);
       } else {
-        updateField('coverAssetId', uploaded.data.asset.id);
+        setProfile((prev) => ({
+          ...prev,
+          coverAssetId: uploaded.data.asset.id,
+          coverPreset: null,
+        }));
         setCoverPreviewUrl(uploaded.data.asset.url);
       }
       showToast(
@@ -698,18 +733,65 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
 
             <label id="layout-group-label">Layout</label>
             <div className="switches" role="group" aria-labelledby="layout-group-label">
-              {LAYOUTS.map((l) => (
+              {(isCard ? CARD_LAYOUTS : BIO_LAYOUTS).map((l) => (
                 <button
                   key={l.id}
                   type="button"
                   className={`chip${profile.layout === l.id ? ' active' : ''}`}
                   aria-pressed={profile.layout === l.id}
-                  onClick={() => updateField('layout', l.id)}
+                  onClick={() => {
+                    updateField('layout', l.id);
+                    if (l.id !== 'card3d') setPreviewFlipped(false);
+                  }}
                 >
                   {l.label}
                 </button>
               ))}
             </div>
+
+            {profile.layout !== 'minimal' && (
+              <>
+                <label id="cover-gallery-label" style={{ marginTop: 14 }}>
+                  Biblioteca gratuita de capas e texturas 3D
+                </label>
+                <p className="note" style={{ marginTop: 2 }}>
+                  Escolha um fundo pronto gratuito (R$ 0, instantâneo e funciona offline) ou envie
+                  sua própria imagem acima.
+                </p>
+                <div
+                  className="cover-gallery-grid"
+                  role="group"
+                  aria-labelledby="cover-gallery-label"
+                >
+                  {COVER_PRESETS.map((preset) => {
+                    const selected = !coverPreviewUrl && profile.coverPreset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`cover-preset-btn${selected ? ' selected' : ''}`}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setCoverPreviewUrl('');
+                          setProfile((prev) => ({
+                            ...prev,
+                            coverAssetId: null,
+                            coverPreset: selected ? null : preset.id,
+                          }));
+                        }}
+                      >
+                        <span
+                          className="cover-preset-swatch"
+                          style={{ background: preset.cssBackground, backgroundSize: 'cover' }}
+                          aria-hidden="true"
+                        />
+                        <span className="cover-preset-label">{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
 
           {errorMsg && (
@@ -720,7 +802,12 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
 
           {existing && (
             <div className="preview-link space">
-              <strong>Endereço publicado:</strong> {existing.canonicalUrl}
+              <strong>Endereço curto publicado:</strong> {existing.canonicalUrl}{' '}
+              {isCard && (
+                <a href="/carteira" style={{ fontWeight: 600, marginLeft: 8 }}>
+                  Abrir na Carteira
+                </a>
+              )}
             </div>
           )}
 
@@ -766,71 +853,135 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
               <div
                 className="profile-cover"
                 style={
-                  profile.layout !== 'minimal' && coverPreviewUrl
-                    ? { backgroundImage: `url(${coverPreviewUrl})` }
+                  profile.layout !== 'minimal'
+                    ? coverPreviewUrl
+                      ? { backgroundImage: `url(${coverPreviewUrl})` }
+                      : getCoverPreset(profile.coverPreset)
+                        ? {
+                            background: getCoverPreset(profile.coverPreset)?.cssBackground,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                          }
+                        : undefined
                     : undefined
                 }
               />
-              <div className="profile-content">
-                <div className="avatar">
-                  {photoPreviewUrl ? (
-                    <img src={photoPreviewUrl} alt="Foto do perfil" />
-                  ) : (
-                    (profile.name || 'V').slice(0, 1).toUpperCase()
+              {isCard && profile.layout === 'card3d' && previewFlipped ? (
+                <div className="profile-content" style={{ paddingTop: 18, paddingBottom: 22 }}>
+                  <span className="wordmark" style={{ fontSize: 16 }}>
+                    likify<span>.</span>
+                  </span>
+                  <h3 style={{ marginTop: 4 }}>{profile.name || 'Seu nome'}</h3>
+                  {previewQrSvg && (
+                    <div className="wallet-qr-large" style={{ margin: '10px auto' }}>
+                      <img
+                        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewQrSvg)}`}
+                        alt="Prévia do QR Code no verso do cartão 3D"
+                        width={160}
+                        height={160}
+                      />
+                    </div>
                   )}
-                </div>
-                <h3>{profile.name || (isCard ? 'Seu nome' : 'Sua página')}</h3>
-                {isCard && (profile.job || profile.company) && (
-                  <p className="profile-job">
-                    {[profile.job, profile.company].filter(Boolean).join(' · ')}
+                  <p className="note" style={{ marginBottom: 10 }}>
+                    {existing
+                      ? existing.canonicalUrl.replace(/^https?:\/\//i, '')
+                      : 'likify.satortenet.com/c/seuID'}
                   </p>
-                )}
-                <p className="profile-desc">{profile.desc || 'Sua apresentação aparece aqui.'}</p>
-
-                <div className="phone-actions">
-                  {isCard && profile.phone.trim() && (
-                    <span className="phonebtn">
-                      <MessageCircle size={16} aria-hidden="true" />
-                      WhatsApp
-                    </span>
-                  )}
-                  {isCard && (
-                    <span className={`phonebtn${profile.phone.trim() ? ' secondary' : ''}`}>
-                      <CreditCard size={16} aria-hidden="true" />
-                      Salvar contato
-                    </span>
-                  )}
-                  {isCard && profile.email.trim() && (
-                    <span className="phonebtn secondary">E-mail</span>
-                  )}
-                  {isCard && profile.site.trim() && (
-                    <span className="phonebtn secondary">Site</span>
-                  )}
-                  {visibleLinks.map((l, idx) => (
-                    <span key={idx} className="phonebtn secondary">
-                      <Link2 size={15} aria-hidden="true" />
-                      <span>{l.label}</span>
-                    </span>
-                  ))}
+                  <button
+                    type="button"
+                    className="btn light small"
+                    onClick={() => setPreviewFlipped(false)}
+                  >
+                    <RotateCw size={14} aria-hidden="true" />
+                    Ver frente
+                  </button>
                 </div>
+              ) : (
+                <div className="profile-content">
+                  <div className="avatar">
+                    {photoPreviewUrl ? (
+                      <img src={photoPreviewUrl} alt="Foto do perfil" />
+                    ) : (
+                      (profile.name || 'V').slice(0, 1).toUpperCase()
+                    )}
+                  </div>
+                  <h3>{profile.name || (isCard ? 'Seu nome' : 'Sua página')}</h3>
+                  {isCard && (profile.job || profile.company) && (
+                    <p className="profile-job">
+                      {[profile.job, profile.company].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  <p className="profile-desc">{profile.desc || 'Sua apresentação aparece aqui.'}</p>
 
-                {visibleFields.length > 0 && (
-                  <div className="public-fields">
-                    {visibleFields.map((f, idx) => (
-                      <div key={idx}>
-                        <small>{f.label}</small>
-                        {buildCustomFieldHref(f) ? (
-                          <span className="field-link-preview">{f.value}</span>
-                        ) : (
-                          <strong>{f.value}</strong>
-                        )}
-                      </div>
+                  {isCard && profile.layout === 'card3d' && (
+                    <button
+                      type="button"
+                      className="wallet-mini-qr"
+                      style={{ marginBottom: 10 }}
+                      onClick={() => setPreviewFlipped(true)}
+                    >
+                      {previewQrSvg ? (
+                        <img
+                          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewQrSvg)}`}
+                          alt="Mini QR Code"
+                          width={36}
+                          height={36}
+                        />
+                      ) : (
+                        <QrCode size={22} aria-hidden="true" />
+                      )}
+                      <span>
+                        <strong>Mostrar QR (virar 3D)</strong>
+                        <small>Toque para ver o verso</small>
+                      </span>
+                    </button>
+                  )}
+
+                  <div className="phone-actions">
+                    {isCard && profile.phone.trim() && (
+                      <span className="phonebtn">
+                        <MessageCircle size={16} aria-hidden="true" />
+                        WhatsApp
+                      </span>
+                    )}
+                    {isCard && (
+                      <span className={`phonebtn${profile.phone.trim() ? ' secondary' : ''}`}>
+                        <CreditCard size={16} aria-hidden="true" />
+                        Salvar contato
+                      </span>
+                    )}
+                    {isCard && profile.email.trim() && (
+                      <span className="phonebtn secondary">E-mail</span>
+                    )}
+                    {isCard && profile.site.trim() && (
+                      <span className="phonebtn secondary">Site</span>
+                    )}
+                    {visibleLinks.map((l, idx) => (
+                      <span key={idx} className="phonebtn secondary">
+                        <Link2 size={15} aria-hidden="true" />
+                        <span>{l.label}</span>
+                      </span>
                     ))}
                   </div>
-                )}
 
-                <div className="profile-footer">likify.</div>
-              </div>
+                  {visibleFields.length > 0 && (
+                    <div className="public-fields">
+                      {visibleFields.map((f, idx) => (
+                        <div key={idx}>
+                          <small>{f.label}</small>
+                          {buildCustomFieldHref(f) ? (
+                            <span className="field-link-preview">{f.value}</span>
+                          ) : (
+                            <strong>{f.value}</strong>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="profile-footer">likify.</div>
+                </div>
+              )}
             </div>
           </div>
 

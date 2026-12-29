@@ -160,6 +160,8 @@ describe('Profiles, vCard, Media R2, Dynamic QR -> Card, and Moderation API', ()
             company: 'Studio Norte',
             desc: 'Projetos <script>alert(1)</script>',
             phone: '5547999991234',
+            layout: 'card3d',
+            coverPreset: 'mesh-violet',
             photoAssetId: asset.id,
             links: [{ label: 'Portfólio', url: 'https://example.com/portfolio' }],
             fields: [{ label: 'Horário', type: 'text', value: 'Seg a Sex' }],
@@ -220,6 +222,20 @@ describe('Profiles, vCard, Media R2, Dynamic QR -> Card, and Moderation API', ()
     expect(cardHtml).toContain('Marina Costa');
     expect(cardHtml).not.toContain('<script>alert(1)</script>');
     expect(cardHtml).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(cardHtml).toContain('data-flip-card');
+    expect(cardHtml).toContain('data-save-wallet');
+    expect(cardHtml).toContain('/assets/card-viewer.js');
+    expect(cardHtml).toContain('data:image/svg+xml;charset=utf-8,');
+    expect(profile.publicId).toMatch(/^[A-Za-z0-9]{8}$/);
+
+    // Google Wallet endpoint reports honest 501 when secrets are absent
+    const gwRes = await worker.fetch(
+      new Request(`${ORIGIN}/api/v1/wallet/google/${profile.publicId}`),
+      env,
+    );
+    expect(gwRes.status).toBe(501);
+    const gwJson = (await gwRes.json()) as { configured: boolean };
+    expect(gwJson.configured).toBe(false);
 
     const vcfRes = await worker.fetch(new Request(`${ORIGIN}/c/${profile.publicId}.vcf`), env);
     expect(vcfRes.status).toBe(200);

@@ -138,4 +138,41 @@ test.describe('Likify Fatia 7 — Homologação, R05 Fidelity, Keyboard, Zoom 20
       expect(feed).toContain(`/blog/${slug}`);
     }
   });
+
+  test('supports PWA manifest, service worker, /carteira, /instalar, free cover gallery and 3D card layout', async ({
+    page,
+    request,
+  }) => {
+    const manifestRes = await request.get('/manifest.webmanifest');
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as {
+      start_url: string;
+      display: string;
+      icons: Array<{ sizes: string }>;
+    };
+    expect(manifest.start_url).toBe('/carteira');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(2);
+
+    const swRes = await request.get('/sw.js');
+    expect(swRes.status()).toBe(200);
+    const swText = await swRes.text();
+    expect(swText).toContain('/q/');
+    expect(swText).toContain('/api/');
+
+    for (const route of ['/carteira', '/instalar']) {
+      await page.goto(route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `Overflow on ${route}`).toBeLessThanOrEqual(1);
+    }
+
+    await page.goto('/cartao-de-visita-digital');
+    await page.getByRole('button', { name: 'Cartão 3D (com QR)' }).click();
+    await page.getByRole('button', { name: 'Violeta 3D' }).click();
+    await expect(page.locator('#live-preview-shell')).toContainText('Mostrar QR (virar 3D)');
+    await page.getByRole('button', { name: /Mostrar QR \(virar 3D\)/i }).click();
+    await expect(page.locator('#live-preview-shell')).toContainText('Ver frente');
+  });
 });

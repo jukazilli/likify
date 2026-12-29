@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { WalletApp } from '../components/wallet/WalletApp';
+---
+
+<BaseLayout
+  title="Minha Carteira Likify — Cartões 3D e QR offline"
+  description="Acesse seu cartão digital 3D em 1 toque, mostre seu QR Code mesmo offline e guarde cartões salvos de outros contatos."
+  canonicalPath="/carteira"
+>
+  <main class="wrap section">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Carteira PWA gratuita</div>
+        <h1>Minha carteira de cartões</h1>
+        <p class="muted">
+          Mostre seu cartão 3D com QR Code para qualquer pessoa escanear em segundos — funciona no
+          Android e no iPhone sem precisar de loja de aplicativos.
+        </p>
+      </div>
+    </div>
+
+    <WalletApp client:load />
+  </main>
+</BaseLayout>

@@ -8,6 +8,8 @@ const STATIC_ROUTES = [
   '/cartao-de-visita-digital',
   '/link-na-bio',
   '/gerador-link-whatsapp',
+  '/carteira',
+  '/instalar',
   '/blog',
   '/denunciar',
   '/sobre',

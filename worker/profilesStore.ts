@@ -1,4 +1,4 @@
-import { encodePublicIdFromBytes, LIKIFY_QUOTAS } from '../src/domain/links';
+import { generateShortBase62Id, LIKIFY_QUOTAS } from '../src/domain/links';
 import type { MediaKind } from '../src/domain/media';
 import {
   buildProfileCanonicalUrl,
@@ -99,9 +99,7 @@ export interface ProfilesStore {
 const REPORT_RATE_LIMIT_MAX = 5;
 
 function generatePublicId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return encodePublicIdFromBytes(bytes);
+  return generateShortBase62Id(8);
 }
 
 function toIso(value: unknown): string {

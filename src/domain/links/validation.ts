@@ -2,15 +2,20 @@ import { buildWhatsAppLink, QR_COLORS, validateExternalUrl, type QrColorHex } fr
 import type { DynamicDestination, DynamicLinkStatus } from './types';
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const PUBLIC_ID_PATTERN = /^[A-Za-z0-9_-]{16,32}$/;
+export const PUBLIC_ID_PATTERN = /^[A-Za-z0-9_-]{8,32}$/;
+
+const BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const SHORT_ID_DEFAULT_LENGTH = 8;
 
 const RESERVED_PUBLIC_IDS = new Set([
   'admin',
   'api',
   'blog',
+  'carteira',
   'dashboard',
   'entrar',
   'health',
+  'instalar',
   'login',
   'logout',
   'painel',
@@ -135,6 +140,49 @@ export function encodePublicIdFromBytes(bytes: Uint8Array): string {
     if (i + 2 < bytes.length) output += alphabet[triplet & 0x3f];
   }
   return output;
+}
+
+/**
+ * Encodes random bytes into a compact Base62 public_id using rejection sampling
+ * (zero modulo bias; skips values >= 248 so 248 % 62 === 0).
+ */
+export function encodeShortBase62FromBytes(
+  bytes: Uint8Array,
+  length = SHORT_ID_DEFAULT_LENGTH,
+): string {
+  if (length < 8 || length > 32) {
+    throw new Error('length de public_id curto deve estar entre 8 e 32 caracteres.');
+  }
+  let output = '';
+  for (let i = 0; i < bytes.length && output.length < length; i += 1) {
+    const val = bytes[i] ?? 255;
+    if (val >= 248) continue; // rejection sampling for uniform Base62 distribution
+    output += BASE62_ALPHABET[val % 62];
+  }
+  if (output.length < length) {
+    throw new Error('Entropia insuficiente para gerar public_id Base62 sem viés.');
+  }
+  return output;
+}
+
+/**
+ * Generates a collision-resistant, URL-friendly Base62 public_id (default 8 chars,
+ * 62^8 ≈ 2.18e14 combinations) while skipping reserved route names.
+ */
+export function generateShortBase62Id(length = SHORT_ID_DEFAULT_LENGTH): string {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const bytes = new Uint8Array(Math.max(24, length * 3));
+    crypto.getRandomValues(bytes);
+    try {
+      const candidate = encodeShortBase62FromBytes(bytes, length);
+      if (isValidPublicId(candidate)) {
+        return candidate;
+      }
+    } catch {
+      // retry if extreme rejection sequence occurred
+    }
+  }
+  throw new Error('Falha ao gerar public_id curto após múltiplas tentativas.');
 }
 
 export function canTransitionLinkStatus(

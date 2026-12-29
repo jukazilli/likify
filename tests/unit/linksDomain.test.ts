@@ -3,19 +3,34 @@ import {
   buildCanonicalShortUrl,
   canTransitionLinkStatus,
   encodePublicIdFromBytes,
+  encodeShortBase62FromBytes,
+  generateShortBase62Id,
   isBotOrPrefetch,
   isValidPublicId,
   validateDynamicDestination,
 } from '../../src/domain/links';
 
 describe('Dynamic links domain', () => {
-  it('enforces >= 96 bits of entropy for public_id', () => {
+  it('supports 8-char Base62 short IDs and remains backwards compatible with 22-char legacy IDs', () => {
     expect(() => encodePublicIdFromBytes(new Uint8Array(8))).toThrow();
     const id16 = encodePublicIdFromBytes(new Uint8Array(16).fill(0xab));
     expect(id16.length).toBe(22);
     expect(isValidPublicId(id16)).toBe(true);
+
+    const shortFromBytes = encodeShortBase62FromBytes(
+      new Uint8Array([0, 1, 61, 248, 255, 10, 20, 30, 40, 50, 60]),
+      8,
+    );
+    expect(shortFromBytes).toMatch(/^[A-Za-z0-9]{8}$/);
+
+    const generated = generateShortBase62Id(8);
+    expect(generated).toMatch(/^[A-Za-z0-9]{8}$/);
+    expect(isValidPublicId(generated)).toBe(true);
+
     expect(isValidPublicId('short')).toBe(false);
+    expect(isValidPublicId('1234567')).toBe(false);
     expect(isValidPublicId('admin')).toBe(false);
+    expect(isValidPublicId('carteira')).toBe(false);
   });
 
   it('builds canonical short URL as single source of truth', () => {

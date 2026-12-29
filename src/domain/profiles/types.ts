@@ -2,7 +2,7 @@ export type ProfileKind = 'card' | 'bio';
 
 export type ProfileTheme = 'light' | 'dark' | 'mint' | 'violet';
 
-export type ProfileLayout = 'classic' | 'minimal';
+export type ProfileLayout = 'classic' | 'minimal' | 'card3d';
 
 export type ProfileStatus = 'active' | 'paused' | 'suspended' | 'deleted';
 
@@ -11,7 +11,7 @@ export type CustomFieldType = 'text' | 'url' | 'phone' | 'email';
 export type ModerationReason = 'phishing' | 'spam' | 'impersonation' | 'illegal' | 'other';
 
 export const PROFILE_THEMES: readonly ProfileTheme[] = ['light', 'dark', 'mint', 'violet'];
-export const PROFILE_LAYOUTS: readonly ProfileLayout[] = ['classic', 'minimal'];
+export const PROFILE_LAYOUTS: readonly ProfileLayout[] = ['classic', 'minimal', 'card3d'];
 export const CUSTOM_FIELD_TYPES: readonly CustomFieldType[] = ['text', 'url', 'phone', 'email'];
 export const MODERATION_REASONS: readonly ModerationReason[] = [
   'phishing',
@@ -44,6 +44,7 @@ export interface ProfileData {
   readonly layout: ProfileLayout;
   readonly photoAssetId: string | null;
   readonly coverAssetId: string | null;
+  readonly coverPreset: string | null;
   readonly links: readonly ProfileLinkItem[];
   readonly fields: readonly ProfileCustomField[];
 }
