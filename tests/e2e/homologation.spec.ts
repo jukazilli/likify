@@ -185,39 +185,69 @@ test.describe('Likify Fatia 7 — Homologação, R05 Fidelity, Keyboard, Zoom 20
       await expect(page.locator('body')).not.toContainText(/google\s+wallet|apple\s+wallet/i);
     }
 
-    // Mobile viewport: Bento Grid + Bottom Bar order
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    await expect(page.locator('.mobile-bento')).toBeVisible();
-    const navTexts = await page.locator('.bottom-nav .bottom-nav-item').allInnerTexts();
-    expect(navTexts.map((t) => t.trim())).toEqual(['Início', 'Carteira', 'Escanear', 'Perfil']);
+    // Mobile viewport: Bento Grid + expanding-pill icon-only Bottom Nav
+    const expectedLabels = ['Início', 'Carteira', 'Escanear', 'Perfil'];
+    const assertActiveBottomNavTab = async (activeLabel: string) => {
+      const items = page.locator('.bottom-nav .bottom-nav-item');
+      await expect(items).toHaveCount(4);
+      const ariaLabels = await items.evaluateAll((els) =>
+        els.map((el) => el.getAttribute('aria-label') || ''),
+      );
+      expect(ariaLabels).toEqual(expectedLabels);
 
-    const homeOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(homeOverflow).toBeLessThanOrEqual(1);
+      for (const label of expectedLabels) {
+        const item = page.locator(`.bottom-nav .bottom-nav-item[aria-label="${label}"]`);
+        const labelEl = item.locator('.bottom-nav-label');
+        if (label === activeLabel) {
+          await expect(item).toHaveAttribute('aria-current', 'page');
+          await expect(labelEl).toBeVisible();
+        } else {
+          await expect(item).not.toHaveAttribute('aria-current', 'page');
+          await expect(labelEl).toBeHidden();
+        }
+      }
 
-    // Scanner page
-    await page.goto('/escanear');
-    await expect(page.getByRole('button', { name: 'Abrir câmera' })).toBeVisible();
-    await expect(page.getByText('Ler QR de uma imagem')).toBeVisible();
-    const scanOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(scanOverflow).toBeLessThanOrEqual(1);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `Mobile overflow with active tab ${activeLabel}`).toBeLessThanOrEqual(1);
+    };
+
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await expect(page.locator('.mobile-bento')).toBeVisible();
+      await assertActiveBottomNavTab('Início');
+
+      // Navigate through bottom nav and verify only active tab displays label inside pill
+      await page.locator('.bottom-nav .bottom-nav-item[aria-label="Carteira"]').click();
+      await expect(page).toHaveURL(/\/carteira/);
+      await assertActiveBottomNavTab('Carteira');
+
+      await page.locator('.bottom-nav .bottom-nav-item[aria-label="Escanear"]').click();
+      await expect(page).toHaveURL(/\/escanear/);
+      await assertActiveBottomNavTab('Escanear');
+      await expect(page.getByRole('button', { name: 'Abrir câmera' })).toBeVisible();
+      await expect(page.getByText('Ler QR de uma imagem')).toBeVisible();
+
+      await page.locator('.bottom-nav .bottom-nav-item[aria-label="Perfil"]').click();
+      await expect(page).toHaveURL(/\/painel/);
+      await assertActiveBottomNavTab('Perfil');
+    }
 
     // Perfil -> Configurações (Sair stays in Perfil, NOT in Configurações)
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/painel');
     await expect(page.getByRole('link', { name: /Configurações/i })).toBeVisible();
     await page.getByRole('link', { name: /Configurações/i }).click();
     await expect(page).toHaveURL(/\/configuracoes/);
+    await assertActiveBottomNavTab('Perfil');
     await expect(page.getByText('Política de privacidade')).toBeVisible();
     await expect(page.getByText('Termos de uso')).toBeVisible();
     await expect(page.getByText('Instalar aplicativo')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Sair$/i })).toHaveCount(0);
-    const cfgOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(cfgOverflow).toBeLessThanOrEqual(1);
   });
 });
