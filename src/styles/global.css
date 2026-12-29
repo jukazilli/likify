@@ -2530,13 +2530,10 @@ textarea {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
-    background: rgba(255, 255, 255, 0.96);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: #ffffff;
     border-top: 1px solid var(--line);
-    border-radius: 22px 22px 0 0;
-    box-shadow: 0 -8px 28px rgba(23, 27, 47, 0.08);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 -4px 20px rgba(23, 27, 47, 0.06);
   }
 
   .bottom-nav-inner {
@@ -2544,24 +2541,25 @@ textarea {
     max-width: 460px;
     display: flex;
     align-items: center;
-    justify-content: space-around;
-    gap: 6px;
+    justify-content: space-between;
+    gap: 4px;
   }
 
   .bottom-nav-item {
+    flex: 1 0 0;
+    min-width: 44px;
+    min-height: 44px;
     display: inline-flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
     gap: 0;
-    min-width: 44px;
-    height: 44px;
-    padding: 0 11px;
+    padding: 10px 12px;
     border-radius: 999px;
-    color: var(--muted);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1;
+    color: #484c52;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
     text-decoration: none;
     white-space: nowrap;
     transition:
@@ -2589,9 +2587,10 @@ textarea {
   }
 
   .bottom-nav-item[aria-current='page'] {
-    gap: 8px;
-    padding: 0 16px;
-    background: #eeedff;
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 10px 14px;
+    background: rgba(79, 70, 229, 0.14);
     color: var(--violet);
   }
 
@@ -2600,20 +2599,12 @@ textarea {
   }
 
   .bottom-nav-scan {
-    width: 44px;
-    padding: 0;
-    background: var(--violet);
-    color: #ffffff;
-    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28);
+    color: var(--violet);
   }
 
   .bottom-nav-scan[aria-current='page'] {
-    width: auto;
-    gap: 8px;
-    padding: 0 16px;
-    background: var(--violet);
-    color: #ffffff;
-    box-shadow: 0 6px 18px rgba(79, 70, 229, 0.34);
+    background: rgba(79, 70, 229, 0.14);
+    color: var(--violet);
   }
 
   @media (prefers-reduced-motion: reduce) {
