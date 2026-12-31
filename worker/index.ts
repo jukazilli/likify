@@ -41,6 +41,11 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
+const SCANNER_SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  ...SECURITY_HEADERS,
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+};
+
 const PRIVATE_NOINDEX_HEADERS: Readonly<Record<string, string>> = {
   ...SECURITY_HEADERS,
   'Cache-Control': 'private, no-store',
@@ -177,9 +182,14 @@ export default {
     if (profilesRes) return profilesRes;
 
     const assetResponse = await env.ASSETS.fetch(request);
+    const isScannerRoute = pathname === '/escanear' || pathname.startsWith('/escanear/');
     return withHeaders(
       assetResponse,
-      isPrivateRoute(pathname) ? PRIVATE_NOINDEX_HEADERS : SECURITY_HEADERS,
+      isPrivateRoute(pathname)
+        ? PRIVATE_NOINDEX_HEADERS
+        : isScannerRoute
+          ? SCANNER_SECURITY_HEADERS
+          : SECURITY_HEADERS,
     );
   },
 };

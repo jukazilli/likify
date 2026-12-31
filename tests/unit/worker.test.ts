@@ -46,5 +46,16 @@ describe('Likify base worker', () => {
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(res.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('Permissions-Policy')).toContain('camera=()');
+  });
+
+  it('allows same-origin camera only on /escanear', async () => {
+    const scannerRes = await worker.fetch(new Request('https://likify.satortenet.com/escanear'), {
+      ASSETS: mockAssets,
+    });
+    expect(scannerRes.status).toBe(200);
+    expect(scannerRes.headers.get('Permissions-Policy')).toContain('camera=(self)');
+    expect(scannerRes.headers.get('Permissions-Policy')).toContain('microphone=()');
+    expect(scannerRes.headers.get('Permissions-Policy')).toContain('geolocation=()');
   });
 });

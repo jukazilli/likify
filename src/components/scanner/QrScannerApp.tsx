@@ -187,9 +187,12 @@ export function QrScannerApp() {
             }
             const canvas = canvasRef.current;
             if (canvas) {
-              const w = Math.min(videoRef.current.videoWidth, 640);
-              const h = Math.min(videoRef.current.videoHeight, 640);
-              if (w > 0 && h > 0) {
+              const vw = videoRef.current.videoWidth;
+              const vh = videoRef.current.videoHeight;
+              if (vw > 0 && vh > 0) {
+                const scale = Math.min(1, 640 / Math.max(vw, vh));
+                const w = Math.max(1, Math.round(vw * scale));
+                const h = Math.max(1, Math.round(vh * scale));
                 canvas.width = w;
                 canvas.height = h;
                 const ctx = canvas.getContext('2d', { willReadFrequently: true });

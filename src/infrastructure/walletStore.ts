@@ -1,4 +1,10 @@
-import type { ProfileLayout, ProfileTheme, ProfileView } from '../domain/profiles';
+import type {
+  ProfileCustomField,
+  ProfileLayout,
+  ProfileLinkItem,
+  ProfileTheme,
+  ProfileView,
+} from '../domain/profiles';
 
 const SAVED_CARDS_KEY = 'likify_wallet_saved_v1';
 const MY_CARD_CACHE_KEY = 'likify_wallet_my_card_v1';
@@ -30,6 +36,10 @@ export interface CachedOwnCard {
   readonly theme: ProfileTheme;
   readonly layout: ProfileLayout;
   readonly coverPreset: string | null;
+  readonly photoAssetId: string | null;
+  readonly coverAssetId: string | null;
+  readonly links: readonly ProfileLinkItem[];
+  readonly fields: readonly ProfileCustomField[];
   readonly updatedAt: string;
 }
 
@@ -76,6 +86,10 @@ export function cacheOwnWalletCard(profile: ProfileView): CachedOwnCard {
     theme: profile.data.theme,
     layout: profile.data.layout,
     coverPreset: profile.data.coverPreset ?? null,
+    photoAssetId: profile.data.photoAssetId ?? null,
+    coverAssetId: profile.data.coverAssetId ?? null,
+    links: [...profile.data.links],
+    fields: [...profile.data.fields],
     updatedAt: profile.updatedAt,
   };
   try {
@@ -84,6 +98,14 @@ export function cacheOwnWalletCard(profile: ProfileView): CachedOwnCard {
     // ignore storage errors
   }
   return entry;
+}
+
+export function clearCachedOwnWalletCard(): void {
+  try {
+    window.localStorage.removeItem(MY_CARD_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function loadCachedOwnWalletCard(): CachedOwnCard | null {
@@ -98,7 +120,13 @@ export function loadCachedOwnWalletCard(): CachedOwnCard | null {
     ) {
       return null;
     }
-    return parsed as CachedOwnCard;
+    return {
+      ...(parsed as CachedOwnCard),
+      photoAssetId: parsed.photoAssetId ?? null,
+      coverAssetId: parsed.coverAssetId ?? null,
+      links: Array.isArray(parsed.links) ? parsed.links : [],
+      fields: Array.isArray(parsed.fields) ? parsed.fields : [],
+    };
   } catch {
     return null;
   }

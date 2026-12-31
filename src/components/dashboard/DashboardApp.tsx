@@ -1,5 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, CreditCard, FileText, LogOut, QrCode, Settings } from 'lucide-react';
+import {
+  ChevronRight,
+  Copy,
+  CreditCard,
+  Download,
+  ExternalLink,
+  FileText,
+  LogOut,
+  MoreHorizontal,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  QrCode,
+  Settings,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
 import {
   LIKIFY_QUOTAS,
   summarizeDestination,
@@ -25,6 +42,8 @@ import {
   updateLinkDestination,
 } from '../../infrastructure/apiClient';
 import { clearPendingQrDraft } from '../../infrastructure/draftStore';
+import { clearProfileDraft } from '../../infrastructure/profileDraftStore';
+import { clearCachedOwnWalletCard } from '../../infrastructure/walletStore';
 import { Toast, type ToastMessage } from '../ui/Toast';
 
 type EditDestType = 'url' | 'text' | 'whatsapp' | 'card' | 'bio';
@@ -77,9 +96,29 @@ export function DashboardApp() {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<DynamicLinkView | null>(null);
   const [confirmDeleteProfile, setConfirmDeleteProfile] = useState<ProfileView | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastIdRef = useRef(0);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenuId(null);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target || !target.closest('.dash-menu-wrap')) {
+        setOpenMenuId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [openMenuId]);
 
   const showToast = useCallback((text: string, variant: 'success' | 'error' = 'success') => {
     toastIdRef.current += 1;
@@ -292,6 +331,20 @@ export function DashboardApp() {
     }
   };
 
+  const handleDownloadProfileQr = async (profile: ProfileView) => {
+    try {
+      const dataUrl = await generateQrPngDataUrl(profile.canonicalUrl, {
+        color: '#141b2d',
+        ecLevel: 'M',
+        width: 900,
+      });
+      downloadData(dataUrl, `likify-${profile.publicId}.png`);
+      showToast('QR Code PNG baixado.');
+    } catch {
+      showToast('Não foi possível gerar o QR Code.', 'error');
+    }
+  };
+
   const handleCopyUrl = async (url: string) => {
     if (!navigator.clipboard) {
       showToast('Selecione e copie o endereço exibido.', 'error');
@@ -307,6 +360,9 @@ export function DashboardApp() {
 
   const handleLogout = async () => {
     clearPendingQrDraft();
+    clearCachedOwnWalletCard();
+    clearProfileDraft('card');
+    clearProfileDraft('bio');
     const res = await logoutSession();
     if (!res.ok) {
       showToast(res.error, 'error');
@@ -314,7 +370,10 @@ export function DashboardApp() {
     }
     setUser(null);
     setLinks([]);
+    setProfiles([]);
     setEditing(null);
+    setOpenMenuId(null);
+    window.dispatchEvent(new CustomEvent('likify:auth-changed'));
     showToast('Sessão encerrada.');
   };
 
@@ -364,35 +423,6 @@ export function DashboardApp() {
             </a>
           </div>
         </section>
-        {confirmDeleteProfile && (
-          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="del-prof-title">
-            <section className="panel">
-              <h3 id="del-prof-title">Excluir perfil permanentemente?</h3>
-              <p className="space">
-                O endereço <code>{confirmDeleteProfile.canonicalUrl}</code> deixará de abrir (HTTP
-                410) e as imagens vinculadas serão removidas. Esta ação é irreversível.
-              </p>
-              <div className="btnrow">
-                <button
-                  type="button"
-                  className="btn light"
-                  onClick={() => setConfirmDeleteProfile(null)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ backgroundColor: 'var(--error)' }}
-                  onClick={handleConfirmDeleteProfile}
-                >
-                  Excluir definitivamente
-                </button>
-              </div>
-            </section>
-          </div>
-        )}
-
         <Toast message={toast} onDismiss={dismissToast} />
       </main>
     );
@@ -576,53 +606,43 @@ export function DashboardApp() {
             </aside>
           </div>
         </div>
-        {confirmDeleteProfile && (
-          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="del-prof-title">
-            <section className="panel">
-              <h3 id="del-prof-title">Excluir perfil permanentemente?</h3>
-              <p className="space">
-                O endereço <code>{confirmDeleteProfile.canonicalUrl}</code> deixará de abrir (HTTP
-                410) e as imagens vinculadas serão removidas. Esta ação é irreversível.
-              </p>
-              <div className="btnrow">
-                <button
-                  type="button"
-                  className="btn light"
-                  onClick={() => setConfirmDeleteProfile(null)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ backgroundColor: 'var(--error)' }}
-                  onClick={handleConfirmDeleteProfile}
-                >
-                  Excluir definitivamente
-                </button>
-              </div>
-            </section>
-          </div>
-        )}
-
         <Toast message={toast} onDismiss={dismissToast} />
       </main>
     );
   }
 
+  const cardCount = profiles.filter((p) => p.kind === 'card').length;
+  const bioCount = profiles.filter((p) => p.kind === 'bio').length;
+  const totalResources = links.length + profiles.length;
+  const totalHits = links.reduce((sum, item) => sum + item.totalHits, 0);
+  const accountInitial = (user.email || 'L').slice(0, 1).toUpperCase();
+  const qrQuotaPct = Math.min(100, Math.round((quota.used / Math.max(1, quota.max)) * 100));
+  const cardQuotaPct = Math.min(
+    100,
+    Math.round((cardCount / Math.max(1, LIKIFY_QUOTAS.MAX_CARDS)) * 100),
+  );
+  const bioQuotaPct = Math.min(
+    100,
+    Math.round((bioCount / Math.max(1, LIKIFY_QUOTAS.MAX_BIOS)) * 100),
+  );
+  const filteredLinks = filter === 'all' || filter === 'qr' ? links : [];
+  const filteredProfiles = profiles.filter((p) => filter === 'all' || filter === p.kind);
+
   return (
     <main className="dashboard">
-      <div className="wrap">
-        <div className="page-head">
-          <div className="hstack" style={{ justifyContent: 'space-between', width: '100%' }}>
-            <div>
-              <h1>Perfil e recursos</h1>
-              <p>Conta: {user.email}</p>
+      <div className="wrap dash-bento-shell">
+        <section className="dash-bento-top" aria-label="Resumo da conta e ações rápidas">
+          <div className="dash-bento-card dash-bento-account">
+            <div className="dash-account-head">
+              <span className="dash-account-avatar" aria-hidden="true">
+                {accountInitial}
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <h1>Perfil e recursos</h1>
+                <p className="dash-account-email break">{user.email}</p>
+              </div>
             </div>
-            <div className="hstack">
-              <a className="btn" href="/gerador-qr-code?modo=dinamico">
-                Criar QR dinâmico
-              </a>
+            <div className="dash-account-actions">
               <a className="btn light small" href="/configuracoes">
                 <Settings size={15} aria-hidden="true" />
                 Configurações
@@ -633,28 +653,96 @@ export function DashboardApp() {
               </button>
             </div>
           </div>
-        </div>
 
-        <div className="kpis">
-          <div className="kpi">
-            <p>QR dinâmicos</p>
-            <strong>
-              {quota.used}/{quota.max}
-            </strong>
+          <div className="dash-bento-card dash-bento-hits">
+            <p className="dash-bento-label">Acessos agregados</p>
+            <strong className="dash-hits-value">{totalHits}</strong>
+            <p className="dash-hits-note">
+              Filtrados contra bots, HEAD e pré-carregamento. Não representam pessoas únicas.
+            </p>
           </div>
-          <div className="kpi">
-            <p>Cartões digitais</p>
-            <strong>
-              {profiles.filter((p) => p.kind === 'card').length}/{LIKIFY_QUOTAS.MAX_CARDS}
-            </strong>
+
+          <div className="dash-bento-card dash-bento-quotas">
+            <p className="dash-bento-label">Cotas da conta gratuita</p>
+            <div className="quota-list">
+              <div className="quota-item">
+                <div className="quota-head">
+                  <span>QR dinâmicos</span>
+                  <strong>
+                    {quota.used}/{quota.max}
+                  </strong>
+                </div>
+                <div className="quota-bar" aria-hidden="true">
+                  <span className="quota-fill" style={{ width: `${qrQuotaPct}%` }} />
+                </div>
+              </div>
+              <div className="quota-item">
+                <div className="quota-head">
+                  <span>Cartões digitais</span>
+                  <strong>
+                    {cardCount}/{LIKIFY_QUOTAS.MAX_CARDS}
+                  </strong>
+                </div>
+                <div className="quota-bar" aria-hidden="true">
+                  <span className="quota-fill mint" style={{ width: `${cardQuotaPct}%` }} />
+                </div>
+              </div>
+              <div className="quota-item">
+                <div className="quota-head">
+                  <span>Páginas de links</span>
+                  <strong>
+                    {bioCount}/{LIKIFY_QUOTAS.MAX_BIOS}
+                  </strong>
+                </div>
+                <div className="quota-bar" aria-hidden="true">
+                  <span className="quota-fill" style={{ width: `${bioQuotaPct}%` }} />
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="kpi">
-            <p>Páginas de links</p>
-            <strong>
-              {profiles.filter((p) => p.kind === 'bio').length}/{LIKIFY_QUOTAS.MAX_BIOS}
-            </strong>
+
+          <div className="dash-bento-actions" role="group" aria-label="Ações rápidas">
+            <a className="dash-quick-tile dash-quick-primary" href="/gerador-qr-code?modo=dinamico">
+              <span className="dash-quick-ico" aria-hidden="true">
+                <Plus size={18} />
+              </span>
+              <span className="dash-quick-copy">
+                <strong>Novo QR dinâmico</strong>
+                <small>Editável após imprimir</small>
+              </span>
+            </a>
+
+            <a className="dash-quick-tile dash-quick-mint" href="/cartao-de-visita-digital">
+              <span className="dash-quick-ico" aria-hidden="true">
+                <CreditCard size={18} />
+              </span>
+              <span className="dash-quick-copy">
+                <strong>Cartão 3D</strong>
+                <small>{cardCount >= 1 ? 'Editar cartão' : 'Criar cartão'}</small>
+              </span>
+            </a>
+
+            <a className="dash-quick-tile" href="/link-na-bio">
+              <span className="dash-quick-ico" aria-hidden="true">
+                <FileText size={18} />
+              </span>
+              <span className="dash-quick-copy">
+                <strong>Link na bio</strong>
+                <small>{bioCount >= 1 ? 'Editar página' : 'Criar página'}</small>
+              </span>
+            </a>
+
+            <a className="dash-quick-tile" href="/carteira">
+              <span className="dash-quick-ico" aria-hidden="true">
+                <Wallet size={18} />
+              </span>
+              <span className="dash-quick-copy">
+                <strong>Minha carteira</strong>
+                <small>Abrir QR offline</small>
+              </span>
+            </a>
           </div>
-        </div>
+        </section>
 
         {loadError && (
           <div className="alert danger" role="alert">
@@ -662,9 +750,9 @@ export function DashboardApp() {
           </div>
         )}
 
-        <section className="panel">
-          <div className="section-head" style={{ marginBottom: 14 }}>
-            <h3>Seus recursos</h3>
+        <section className="panel dash-resources-panel">
+          <div className="section-head dash-resources-head">
+            <h2>Seus recursos</h2>
             <div
               className="switches"
               style={{ margin: 0 }}
@@ -673,10 +761,10 @@ export function DashboardApp() {
             >
               {(
                 [
-                  ['all', 'Todos'],
-                  ['qr', 'QR e links'],
-                  ['card', 'Cartões'],
-                  ['bio', 'Páginas'],
+                  ['all', `Todos (${totalResources})`],
+                  ['qr', `QR e links (${links.length})`],
+                  ['card', `Cartões (${cardCount})`],
+                  ['bio', `Páginas (${bioCount})`],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -684,7 +772,10 @@ export function DashboardApp() {
                   type="button"
                   className={`chip${filter === id ? ' active' : ''}`}
                   aria-pressed={filter === id}
-                  onClick={() => setFilter(id)}
+                  onClick={() => {
+                    setFilter(id);
+                    setOpenMenuId(null);
+                  }}
                 >
                   {label}
                 </button>
@@ -692,134 +783,306 @@ export function DashboardApp() {
             </div>
           </div>
 
-          {(filter === 'all' || filter === 'qr') &&
-            links.map((link) => {
-              const badge = statusBadge(link.status);
-              return (
-                <div key={link.id} className="dash-card">
-                  <span className="ico compact" aria-hidden="true">
-                    <QrCode size={20} />
-                  </span>
-                  <div>
-                    <div className="hstack">
-                      <strong>{link.name}</strong>
-                      <span className={badge.cls}>{badge.label}</span>
-                    </div>
-                    <p className="note break">{link.canonicalUrl}</p>
-                    <p className="note break">
-                      Destino: {summarizeDestination(link.destination)} · Acessos agregados:{' '}
-                      {link.totalHits}
-                    </p>
-                  </div>
-                  <div className="hstack">
-                    <button
-                      type="button"
-                      className="btn light small"
-                      onClick={() => openEditor(link)}
-                    >
-                      Editar
-                    </button>
-                    {link.status !== 'suspended' && (
-                      <button
-                        type="button"
-                        className="btn light small"
-                        onClick={() => handleTogglePause(link)}
-                      >
-                        {link.status === 'paused' ? 'Reativar' : 'Pausar'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn light small"
-                      onClick={() => handleDownloadQr(link, 'png')}
-                    >
-                      PNG
-                    </button>
-                    <button
-                      type="button"
-                      className="btn ghost small"
-                      style={{ color: 'var(--error)' }}
-                      onClick={() => setConfirmDelete(link)}
-                    >
-                      Excluir
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-
-          {profiles
-            .filter((p) => filter === 'all' || filter === p.kind)
-            .map((p) => {
-              const badge = statusBadge(p.status);
-              const editHref = p.kind === 'card' ? '/cartao-de-visita-digital' : '/link-na-bio';
-              return (
-                <div key={p.id} className="dash-card">
-                  <span
-                    className={`ico compact${p.kind === 'card' ? ' mint' : ''}`}
-                    aria-hidden="true"
+          {filteredLinks.length === 0 && filteredProfiles.length === 0 ? (
+            <p className="space muted">Nenhum recurso publicado nesta categoria ainda.</p>
+          ) : (
+            <div className="dash-resource-grid">
+              {filteredLinks.map((link) => {
+                const badge = statusBadge(link.status);
+                const menuKey = `link:${link.id}`;
+                const isMenuOpen = openMenuId === menuKey;
+                return (
+                  <article
+                    key={link.id}
+                    className={`dash-res-card${isMenuOpen ? ' menu-open' : ''}`}
                   >
-                    {p.kind === 'card' ? <CreditCard size={20} /> : <FileText size={20} />}
-                  </span>
-                  <div>
-                    <div className="hstack">
-                      <strong>{p.data.name}</strong>
-                      <span className={badge.cls}>{badge.label}</span>
+                    <div className="dash-res-head">
+                      <div className="dash-res-identity">
+                        <span className="ico compact" aria-hidden="true">
+                          <QrCode size={18} />
+                        </span>
+                        <div className="dash-res-title-wrap">
+                          <strong className="dash-res-title">{link.name}</strong>
+                          <span className={badge.cls}>{badge.label}</span>
+                        </div>
+                      </div>
+                      <div className="dash-menu-wrap">
+                        <button
+                          type="button"
+                          className="icon-btn dash-menu-btn"
+                          aria-label={`Ações de ${link.name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={isMenuOpen}
+                          onClick={() => setOpenMenuId((cur) => (cur === menuKey ? null : menuKey))}
+                        >
+                          <MoreHorizontal size={18} aria-hidden="true" />
+                        </button>
+                        {isMenuOpen && (
+                          <div
+                            className="dash-menu-popover"
+                            role="menu"
+                            aria-label={`Opções de ${link.name}`}
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                void openEditor(link);
+                              }}
+                            >
+                              <Pencil size={15} aria-hidden="true" />
+                              Editar destino
+                            </button>
+                            <a
+                              role="menuitem"
+                              className="dash-menu-item"
+                              href={link.canonicalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => setOpenMenuId(null)}
+                            >
+                              <ExternalLink size={15} aria-hidden="true" />
+                              Abrir link
+                            </a>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                void handleCopyUrl(link.canonicalUrl);
+                              }}
+                            >
+                              <Copy size={15} aria-hidden="true" />
+                              Copiar link
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                void handleDownloadQr(link, 'png');
+                              }}
+                            >
+                              <Download size={15} aria-hidden="true" />
+                              Baixar PNG
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                void handleDownloadQr(link, 'svg');
+                              }}
+                            >
+                              <Download size={15} aria-hidden="true" />
+                              Baixar SVG
+                            </button>
+                            {link.status !== 'suspended' && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="dash-menu-item"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  void handleTogglePause(link);
+                                }}
+                              >
+                                {link.status === 'paused' ? (
+                                  <Play size={15} aria-hidden="true" />
+                                ) : (
+                                  <Pause size={15} aria-hidden="true" />
+                                )}
+                                {link.status === 'paused' ? 'Reativar' : 'Pausar'}
+                              </button>
+                            )}
+                            <hr className="dash-menu-sep" />
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item danger"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setConfirmDelete(link);
+                              }}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                              Excluir
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <p className="note break">{p.canonicalUrl}</p>
-                    <p className="note">
-                      {p.kind === 'card' ? 'Cartão digital' : 'Página de links'} · versão v
-                      {p.version}
-                    </p>
-                  </div>
-                  <div className="hstack">
-                    <a className="btn light small" href={editHref}>
-                      Editar
+
+                    <a
+                      className="dash-res-url break"
+                      href={link.canonicalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {link.canonicalUrl.replace(/^https?:\/\//i, '')}
                     </a>
-                    <button
-                      type="button"
-                      className="btn light small"
-                      onClick={() => handleCopyUrl(p.canonicalUrl)}
-                    >
-                      Copiar link
-                    </button>
-                    {p.status !== 'suspended' && (
-                      <button
-                        type="button"
-                        className="btn light small"
-                        onClick={() => handleToggleProfilePause(p)}
-                      >
-                        {p.status === 'paused' ? 'Reativar' : 'Pausar'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn ghost small"
-                      style={{ color: 'var(--error)' }}
-                      onClick={() => setConfirmDeleteProfile(p)}
-                    >
-                      Excluir
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
 
-          {((filter === 'qr' && links.length === 0) ||
-            (filter === 'card' && !profiles.some((p) => p.kind === 'card')) ||
-            (filter === 'bio' && !profiles.some((p) => p.kind === 'bio')) ||
-            (filter === 'all' && links.length === 0 && profiles.length === 0)) && (
-            <p className="space">Nenhum recurso publicado nesta categoria ainda.</p>
+                    <div className="dash-res-meta">
+                      <span className="break">
+                        Destino: {summarizeDestination(link.destination)}
+                      </span>
+                      <strong className="dash-res-stat">{link.totalHits} acessos</strong>
+                    </div>
+                  </article>
+                );
+              })}
+
+              {filteredProfiles.map((p) => {
+                const badge = statusBadge(p.status);
+                const editHref = p.kind === 'card' ? '/cartao-de-visita-digital' : '/link-na-bio';
+                const menuKey = `profile:${p.id}`;
+                const isMenuOpen = openMenuId === menuKey;
+                return (
+                  <article key={p.id} className={`dash-res-card${isMenuOpen ? ' menu-open' : ''}`}>
+                    <div className="dash-res-head">
+                      <div className="dash-res-identity">
+                        <span
+                          className={`ico compact${p.kind === 'card' ? ' mint' : ''}`}
+                          aria-hidden="true"
+                        >
+                          {p.kind === 'card' ? <CreditCard size={18} /> : <FileText size={18} />}
+                        </span>
+                        <div className="dash-res-title-wrap">
+                          <strong className="dash-res-title">{p.data.name}</strong>
+                          <span className={badge.cls}>{badge.label}</span>
+                        </div>
+                      </div>
+                      <div className="dash-menu-wrap">
+                        <button
+                          type="button"
+                          className="icon-btn dash-menu-btn"
+                          aria-label={`Ações de ${p.data.name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={isMenuOpen}
+                          onClick={() => setOpenMenuId((cur) => (cur === menuKey ? null : menuKey))}
+                        >
+                          <MoreHorizontal size={18} aria-hidden="true" />
+                        </button>
+                        {isMenuOpen && (
+                          <div
+                            className="dash-menu-popover"
+                            role="menu"
+                            aria-label={`Opções de ${p.data.name}`}
+                          >
+                            <a
+                              role="menuitem"
+                              className="dash-menu-item"
+                              href={editHref}
+                              onClick={() => setOpenMenuId(null)}
+                            >
+                              <Pencil size={15} aria-hidden="true" />
+                              Editar
+                            </a>
+                            <a
+                              role="menuitem"
+                              className="dash-menu-item"
+                              href={p.canonicalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => setOpenMenuId(null)}
+                            >
+                              <ExternalLink size={15} aria-hidden="true" />
+                              Abrir página
+                            </a>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                void handleCopyUrl(p.canonicalUrl);
+                              }}
+                            >
+                              <Copy size={15} aria-hidden="true" />
+                              Copiar link
+                            </button>
+                            {p.kind === 'card' && (
+                              <a
+                                role="menuitem"
+                                className="dash-menu-item"
+                                href="/carteira"
+                                onClick={() => setOpenMenuId(null)}
+                              >
+                                <Wallet size={15} aria-hidden="true" />
+                                Abrir na carteira
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                void handleDownloadProfileQr(p);
+                              }}
+                            >
+                              <Download size={15} aria-hidden="true" />
+                              Baixar QR (PNG)
+                            </button>
+                            {p.status !== 'suspended' && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="dash-menu-item"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  void handleToggleProfilePause(p);
+                                }}
+                              >
+                                {p.status === 'paused' ? (
+                                  <Play size={15} aria-hidden="true" />
+                                ) : (
+                                  <Pause size={15} aria-hidden="true" />
+                                )}
+                                {p.status === 'paused' ? 'Reativar' : 'Pausar'}
+                              </button>
+                            )}
+                            <hr className="dash-menu-sep" />
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="dash-menu-item danger"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setConfirmDeleteProfile(p);
+                              }}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                              Excluir
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <a
+                      className="dash-res-url break"
+                      href={p.canonicalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {p.canonicalUrl.replace(/^https?:\/\//i, '')}
+                    </a>
+
+                    <div className="dash-res-meta">
+                      <span>{p.kind === 'card' ? 'Cartão digital' : 'Página de links'}</span>
+                      <strong className="dash-res-stat">v{p.version}</strong>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           )}
-        </section>
-
-        <section className="panel space">
-          <h3>Estatísticas</h3>
-          <p className="space">
-            Os números acima refletem acessos agregados filtrados contra bots, HEAD e
-            pré-carregamento de mensageiros. Não representam pessoas únicas nem garantem leitura
-            física do QR impresso.
-          </p>
         </section>
       </div>
 

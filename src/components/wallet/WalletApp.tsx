@@ -16,6 +16,7 @@ import { generateQrSvg } from '../../domain/qr';
 import { fetchAuthMe, listProfiles } from '../../infrastructure/apiClient';
 import {
   cacheOwnWalletCard,
+  clearCachedOwnWalletCard,
   loadCachedOwnWalletCard,
   loadSavedWalletCards,
   removeSavedWalletCard,
@@ -86,6 +87,9 @@ export function WalletApp() {
             const card = res.data.profiles.find((p) => p.kind === 'card' && p.status !== 'deleted');
             if (card) {
               setMyCard(cacheOwnWalletCard(card));
+            } else {
+              clearCachedOwnWalletCard();
+              setMyCard(null);
             }
           }
         }
@@ -164,6 +168,8 @@ export function WalletApp() {
     desc?: string;
     theme: CachedOwnCard['theme'];
     layout: CachedOwnCard['layout'];
+    links?: CachedOwnCard['links'];
+    fields?: CachedOwnCard['fields'];
   }) => {
     const vcf = generateProfileVCard({
       name: card.name,
@@ -178,8 +184,8 @@ export function WalletApp() {
       photoAssetId: null,
       coverAssetId: null,
       coverPreset: null,
-      links: [],
-      fields: [],
+      links: [...(card.links ?? [])],
+      fields: [...(card.fields ?? [])],
     });
     const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -265,10 +271,30 @@ export function WalletApp() {
                   <article className={`w3d-face w3d-front ${myCard.theme}`}>
                     <div
                       className="w3d-cover"
-                      style={coverBg ? { background: coverBg } : undefined}
+                      style={
+                        myCard.coverAssetId
+                          ? {
+                              backgroundImage: `url('/m/${myCard.coverAssetId}')`,
+                              backgroundSize: 'cover',
+                              backgroundPosition: 'center',
+                            }
+                          : coverBg
+                            ? { background: coverBg }
+                            : undefined
+                      }
                     />
                     <div className="w3d-body">
-                      <div className="avatar">{myCard.name.slice(0, 1).toUpperCase()}</div>
+                      <div className="avatar">
+                        {myCard.photoAssetId ? (
+                          <img
+                            src={`/m/${myCard.photoAssetId}`}
+                            alt={myCard.name}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        ) : (
+                          myCard.name.slice(0, 1).toUpperCase()
+                        )}
+                      </div>
                       <h2>{myCard.name}</h2>
                       {(myCard.job || myCard.company) && (
                         <p className="profile-job">

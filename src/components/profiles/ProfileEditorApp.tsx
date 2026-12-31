@@ -142,6 +142,7 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
   const [uploadingKind, setUploadingKind] = useState<MediaKind | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string>('');
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string>('');
+  const [pendingLocalDraft, setPendingLocalDraft] = useState<ProfileData | null>(null);
   const [previewFlipped, setPreviewFlipped] = useState(false);
   const [previewQrSvg, setPreviewQrSvg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -173,6 +174,9 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
         if (found) {
           setExisting(found);
           setProfile(found.data);
+          if (draft && JSON.stringify(draft) !== JSON.stringify(found.data)) {
+            setPendingLocalDraft(draft);
+          }
           if (found.data.photoAssetId) setPhotoPreviewUrl(`/m/${found.data.photoAssetId}`);
           if (found.data.coverAssetId) setCoverPreviewUrl(`/m/${found.data.coverAssetId}`);
         }
@@ -374,6 +378,48 @@ export function ProfileEditorApp({ kind }: ProfileEditorAppProps) {
           aria-label={isCard ? 'Editor do cartão' : 'Editor da página'}
         >
           <div className="editor-section">
+            {pendingLocalDraft && (
+              <div className="alert warning" role="status" style={{ marginBottom: 16 }}>
+                <p style={{ margin: '0 0 10px' }}>
+                  <strong>Você tem alterações locais não publicadas.</strong> O rascunho salvo neste
+                  navegador é diferente da versão publicada.
+                </p>
+                <div className="hstack">
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => {
+                      setProfile(pendingLocalDraft);
+                      setPhotoPreviewUrl(
+                        pendingLocalDraft.photoAssetId
+                          ? `/m/${pendingLocalDraft.photoAssetId}`
+                          : '',
+                      );
+                      setCoverPreviewUrl(
+                        pendingLocalDraft.coverAssetId
+                          ? `/m/${pendingLocalDraft.coverAssetId}`
+                          : '',
+                      );
+                      setPendingLocalDraft(null);
+                      showToast('Rascunho local restaurado.');
+                    }}
+                  >
+                    Restaurar rascunho
+                  </button>
+                  <button
+                    type="button"
+                    className="btn light small"
+                    onClick={() => {
+                      clearProfileDraft(kind);
+                      setPendingLocalDraft(null);
+                      showToast('Rascunho local descartado.');
+                    }}
+                  >
+                    Descartar
+                  </button>
+                </div>
+              </div>
+            )}
             <h3>Identidade</h3>
             <p className="section-description">
               Uma foto e uma apresentação facilitam o reconhecimento.

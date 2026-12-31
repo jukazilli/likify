@@ -25,7 +25,11 @@
       "/painel",
       "/painel/*",
       "/entrar",
-      "/entrar/*"
+      "/entrar/*",
+      "/configuracoes",
+      "/configuracoes/*",
+      "/escanear",
+      "/escanear/*"
     ]
   },
   "hyperdrive": [

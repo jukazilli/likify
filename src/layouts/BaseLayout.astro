@@ -124,8 +124,8 @@ const isProfileActive =
         </nav>
 
         <div class="actions">
-          <a class="btn light small" href="/painel">Entrar</a>
-          <a class="btn small" href="/gerador-qr-code">Criar grátis</a>
+          <a id="header-auth-btn" class="btn light small" href="/entrar">Entrar</a>
+          <a id="header-primary-cta" class="btn small" href="/gerador-qr-code">Criar grátis</a>
           <button
             type="button"
             class="mobilemenu"
@@ -345,6 +345,61 @@ const isProfileActive =
             if (event.persisted) syncActiveFromPath();
           });
         }
+
+        var authBtn = document.getElementById('header-auth-btn');
+        var primaryCta = document.getElementById('header-primary-cta');
+        var syncShellAuth = function () {
+          if (!authBtn || !primaryCta) return;
+          var path = window.location.pathname.replace(/\/+$/, '') || '/';
+          fetch('/api/v1/auth/me', { credentials: 'same-origin' })
+            .then(function (res) {
+              return res.ok ? res.json() : null;
+            })
+            .then(function (data) {
+              if (data && data.authenticated && data.user) {
+                authBtn.setAttribute('href', '/painel');
+                authBtn.textContent = 'Meu painel';
+                authBtn.classList.add('is-authenticated');
+                if (
+                  path === '/painel' ||
+                  path.indexOf('/painel/') === 0 ||
+                  path === '/configuracoes' ||
+                  path.indexOf('/configuracoes/') === 0
+                ) {
+                  authBtn.setAttribute('aria-current', 'page');
+                } else {
+                  authBtn.removeAttribute('aria-current');
+                }
+                if (path === '/painel' || path.indexOf('/painel/') === 0) {
+                  primaryCta.hidden = true;
+                } else {
+                  primaryCta.hidden = false;
+                  primaryCta.setAttribute('href', '/gerador-qr-code?modo=dinamico');
+                  primaryCta.textContent = 'Novo QR';
+                }
+              } else {
+                authBtn.setAttribute('href', '/entrar');
+                authBtn.textContent = 'Entrar';
+                authBtn.classList.remove('is-authenticated');
+                authBtn.removeAttribute('aria-current');
+                primaryCta.hidden = false;
+                primaryCta.setAttribute('href', '/gerador-qr-code');
+                primaryCta.textContent = 'Criar grátis';
+              }
+            })
+            .catch(function () {
+              authBtn.setAttribute('href', '/entrar');
+              authBtn.textContent = 'Entrar';
+              authBtn.classList.remove('is-authenticated');
+              authBtn.removeAttribute('aria-current');
+              primaryCta.hidden = false;
+              primaryCta.setAttribute('href', '/gerador-qr-code');
+              primaryCta.textContent = 'Criar grátis';
+            });
+        };
+
+        window.addEventListener('likify:auth-changed', syncShellAuth);
+        syncShellAuth();
       })();
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {

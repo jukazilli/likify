@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const ZOOM_200_VIEWPORT = { width: 640, height: 400 };
@@ -249,5 +250,133 @@ test.describe('Likify Fatia 7 — Homologação, R05 Fidelity, Keyboard, Zoom 20
     await expect(page.getByText('Termos de uso')).toBeVisible();
     await expect(page.getByText('Instalar aplicativo')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Sair$/i })).toHaveCount(0);
+  });
+
+  test('renders authenticated Bento dashboard, auth-aware header and accessible ... action menu', async ({
+    page,
+  }) => {
+    const mockUser = {
+      id: '11111111-1111-4111-8111-111111111111',
+      email: 'teste@likify.satortenet.com',
+      name: 'Teste Likify',
+    };
+    const mockLinks = {
+      links: [
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          publicId: 'Ab12Cd34',
+          canonicalUrl: 'https://likify.satortenet.com/q/Ab12Cd34',
+          name: 'Cardápio Principal',
+          status: 'active',
+          qrColor: '#141b2d',
+          version: 2,
+          currentRevisionId: 'rev-2',
+          totalHits: 12,
+          destination: { type: 'url', url: 'https://exemplo.com.br/cardapio' },
+          createdAt: '2026-12-01T10:00:00.000Z',
+          updatedAt: '2026-12-10T10:00:00.000Z',
+        },
+      ],
+      quota: { used: 1, max: 3 },
+    };
+    const mockProfiles = {
+      profiles: [
+        {
+          id: '33333333-3333-4333-8333-333333333333',
+          kind: 'card',
+          publicId: 'Xy98Zw76',
+          canonicalUrl: 'https://likify.satortenet.com/c/Xy98Zw76',
+          status: 'active',
+          version: 1,
+          createdAt: '2026-12-02T10:00:00.000Z',
+          updatedAt: '2026-12-05T10:00:00.000Z',
+          data: {
+            name: 'Studio Exemplo',
+            job: 'Design',
+            company: 'Likify',
+            desc: 'Cartão digital de exemplo',
+            phone: '+5547999990000',
+            email: 'contato@exemplo.com.br',
+            site: 'https://exemplo.com.br',
+            theme: 'light',
+            layout: 'card3d',
+            photoAssetId: null,
+            coverAssetId: null,
+            coverPreset: 'violet-3d',
+            links: [],
+            fields: [],
+          },
+        },
+      ],
+    };
+
+    await page.route('**/api/v1/auth/me', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ authenticated: true, ssoConfigured: true, user: mockUser }),
+      }),
+    );
+    await page.route('**/api/v1/links', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockLinks),
+      }),
+    );
+    await page.route('**/api/v1/profiles', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockProfiles),
+      }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/painel');
+
+    // Shell hides "Entrar" when authenticated and shows "Meu painel"
+    await expect(page.locator('#header-auth-btn')).toHaveText('Meu painel');
+    await expect(page.locator('#header-auth-btn')).toHaveAttribute('href', '/painel');
+    await expect(page.locator('#header-primary-cta')).toBeHidden();
+    await expect(page.locator('header')).not.toContainText('Entrar');
+
+    // Bento Grid top + resource cards
+    await expect(page.locator('.dash-bento-top')).toBeVisible();
+    await expect(page.locator('.dash-resource-grid .dash-res-card')).toHaveCount(2);
+    await expect(page.locator('.dash-hits-value')).toHaveText('12');
+
+    // Open ... action menu and verify options + Escape closes
+    const qrMenuBtn = page.getByRole('button', { name: 'Ações de Cardápio Principal' });
+    await qrMenuBtn.click();
+    const menu = page.getByRole('menu', { name: 'Opções de Cardápio Principal' });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Editar destino' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Copiar link' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Baixar PNG' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Baixar SVG' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Pausar' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Excluir' })).toBeVisible();
+
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    const severe = axe.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+    expect(severe).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+
+    // Desktop + mobile overflow check
+    const desktopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(desktopOverflow).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(mobileOverflow).toBeLessThanOrEqual(1);
   });
 });
